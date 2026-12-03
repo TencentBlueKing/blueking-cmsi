@@ -1,0 +1,261 @@
+swagger: "2.0"
+basePath: /
+info:
+  version: "2.0"
+  title: API Gateway Resources
+  description: ""
+schemes:
+  - http
+paths:
+  /v1/channels/:
+    get:
+      operationId: v1_channels_list
+      description: 获取当前环境支持的通知渠道类型列表
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /v1/channels/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: false
+        descriptionEn: Get the list of notification channel types supported in the current environment.
+
+  /v1/send_mail/:
+    post:
+      operationId: v1_send_mail
+      description: 发送邮件
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: post
+          path: /v1/send_mail/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs:
+          - type: bk-rate-limit
+            yaml: |-
+              default:
+                period: 60
+                tokens: 1000
+              specials:
+                - app_code: bk-apigateway
+                  period: 60
+                  tokens: 2000
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+        descriptionEn: Send Email
+
+  /v1/send_sms/:
+    post:
+      operationId: v1_send_sms
+      description: 发送短信
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: post
+          path: /v1/send_sms/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs:
+          - type: bk-rate-limit
+            yaml: |-
+              default:
+                period: 60
+                tokens: 1000
+              specials:
+                - app_code: bk-apigateway
+                  period: 60
+                  tokens: 2000
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+        descriptionEn: Send SMS
+
+  /v1/send_voice/:
+    post:
+      operationId: v1_send_voice
+      description: 发送语音
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: post
+          path: /v1/send_voice/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs:
+          - type: bk-rate-limit
+            yaml: |-
+              default:
+                period: 60
+                tokens: 1000
+              specials:
+                - app_code: bk-apigateway
+                  period: 60
+                  tokens: 2000
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+        descriptionEn: Send Voice
+
+  /v1/send_weixin/:
+    post:
+      operationId: v1_send_weixin
+      description: 发送微信
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: post
+          path: /v1/send_weixin/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs:
+          - type: bk-rate-limit
+            yaml: |-
+              default:
+                period: 60
+                tokens: 1000
+              specials:
+                - app_code: bk-apigateway
+                  period: 60
+                  tokens: 2000
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+        descriptionEn: Send WeChat
+
+  /v1/send_rtx/:
+    post:
+      operationId: v1_send_rtx
+      description: 发送企业微信（RTX）消息通知
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: post
+          path: /v1/send_rtx/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs:
+          - type: bk-rate-limit
+            yaml: |-
+              default:
+                period: 60
+                tokens: 1000
+              specials:
+                - app_code: bk-apigateway
+                  period: 60
+                  tokens: 2000
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+        descriptionEn: Send Wecom(RTX) message
+
+  /v1/channels/weixin/settings/:
+    get:
+      operationId: v1_channels_weixin_settings
+      description: 获取微信配置
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /v1/channels/weixin/settings/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+        descriptionEn: Get WeChat configuration
+
+  /v1/channels/weixin/token/:
+    get:
+      operationId: v1_channels_weixin_token
+      description: 获取微信 token
+      tags:
+        - v1
+      responses:
+        default:
+          description: ""
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: true
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /v1/channels/weixin/token/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+        descriptionEn: Get WeChat token

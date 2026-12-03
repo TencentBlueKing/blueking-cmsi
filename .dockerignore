@@ -1,0 +1,72 @@
+# Git
+.git
+.gitignore
+
+# 开发工具 / Agent 技能等
+.agents
+.cursor
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Python
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
+.Python
+env
+.venv
+venv
+ENV
+env.bak
+venv.bak
+
+# Testing
+.coverage
+.pytest_cache
+.tox
+.nox
+
+# Logs
+logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation / 构建 / 部署 / CI 产物
+docs/
+specs/
+helm-chart/
+.ci/
+Dockerfile*
+Makefile
+
+# Helm Chart tests
+tests/
+
+# Local development files
+*.sqlite3
+*.db
+
+# Temporary files
+tmp/
+temp/
+
+# Package files
+*.egg-info
+dist/
+build/
+
+# Configuration files
+**/.env
+**/.env.*
+
+# Backup files
+*.bak
+*.backup

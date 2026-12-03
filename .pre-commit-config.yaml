@@ -1,0 +1,27 @@
+repos:
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    # uv version.
+    rev: 0.12.5
+    hooks:
+      - id: uv-lock
+      - id: uv-export
+        args: [--no-dev, --no-editable, --no-hashes]
+  - repo: local
+    hooks:
+      # 总是使用 --force-exclude 来让 ruff 配置文件中的 exclude 生效
+      - id: ruff-check-fix
+        name: ruff-check-fix
+        language: system
+        types: [python]
+        # 修复包导入顺序问题，类似 isort 工具
+        entry: uv run ruff check --force-exclude --select I --fix
+      - id: ruff-format
+        name: ruff-format
+        language: system
+        types: [python]
+        entry: uv run ruff format --force-exclude
+      - id: ruff-check
+        name: ruff-check
+        language: system
+        types: [python]
+        entry: uv run ruff check --force-exclude
