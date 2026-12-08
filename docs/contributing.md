@@ -9,12 +9,13 @@
 ## 开发环境与规范
 
 1. 请参照 [本地开发指引](develop_guide.md) 使用 `uv` 初始化 Python 3.14 环境并启用 `pre-commit`。
-2. 代码分层约束遵循 `api → biz → (plugins | components | apps | monitoring) → common → utils` 单向依赖原则。
+2. 代码分层约束遵循 `(api | home) → biz → plugins → (components | apps | monitoring) → common → utils` 单向依赖原则（具体边界与例外以 `pyproject.toml` 中的 `import-linter` 契约为准）。
 3. 提交前请确保所有检查与测试通过：
 
 ```bash
 uv run ruff check bkcmsi tests
 uv run ruff format --check bkcmsi tests
+uv run lint-imports
 uv run pytest
 ```
 

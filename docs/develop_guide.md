@@ -83,7 +83,8 @@ uv run python manage.py runserver 0.0.0.0:8000
 # 运行全部单元测试
 uv run pytest
 
-# 代码静态检查与格式校验
+# 代码静态检查、格式校验与分层依赖检查
 uv run ruff check bkcmsi tests
 uv run ruff format --check bkcmsi tests
+uv run lint-imports
 ```
