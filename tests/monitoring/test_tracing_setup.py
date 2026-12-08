@@ -202,12 +202,12 @@ def test_otel_dependencies_pin_private_api_compatibility_window():
         for requirement in (Requirement(value) for value in project["project"]["dependencies"])
     }
 
-    assert requirements["opentelemetry-sdk"].specifier == SpecifierSet(">=1.44.0,<1.45")
-    assert requirements["opentelemetry-exporter-otlp"].specifier == SpecifierSet(">=1.44.0,<1.45")
+    assert requirements["opentelemetry-sdk"].specifier == SpecifierSet(">=1.46.1,<1.47")
+    assert requirements["opentelemetry-exporter-otlp"].specifier == SpecifierSet(">=1.46.1,<1.47")
     for package in (
         "opentelemetry-instrumentation-django",
         "opentelemetry-instrumentation-requests",
         "opentelemetry-instrumentation-pymysql",
         "opentelemetry-instrumentation-logging",
     ):
-        assert requirements[package].specifier == SpecifierSet(">=0.65b0,<0.66")
+        assert requirements[package].specifier == SpecifierSet(">=0.67b1,<0.68")

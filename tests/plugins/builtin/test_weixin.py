@@ -17,6 +17,7 @@
 import pytest
 from django.core.cache import caches
 
+from bkcmsi.apps.weixin.models import WeixinMpAccessToken
 from bkcmsi.plugins.builtin.exceptions import BuiltinConfigError, BuiltinWeixinApiError
 from bkcmsi.plugins.builtin.weixin import (
     BuiltinWeixinChannelHandler,
@@ -254,8 +255,6 @@ class TestWeixinMPClient:
 
     @pytest.mark.django_db
     def test_get_token_from_api(self, mocker):
-        from bkcmsi.apps.weixin.models import WeixinMpAccessToken
-
         real_get = WeixinMpAccessToken.objects.get
         call_count = [0]
 

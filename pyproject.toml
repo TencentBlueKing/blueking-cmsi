@@ -2,48 +2,48 @@
 name = "bk-cmsi"
 version = "2.2.0"
 description = "通用消息发送服务"
-requires-python = ">=3.11, <3.12"
+requires-python = ">=3.14, <3.15"
 dependencies = [
-  "Django>=4.2,<4.3",
-  "django-prometheus>=2.3.1,<2.4.0",
-  "django-redis>=5.4.0,<5.5.0",
-  "django-environ>=0.12.0,<0.13.0",
-  "gunicorn>=23.0.0,<24.0.0",
-  "apigw-manager[drf]>=4.0.2,<4.1.0",
-  "blue-krill==3.1.1",
-  "python-json-logger>=3.2.1,<3.3.0",
-  "concurrent-log-handler>=0.9.25,<0.10.0",
-  "pymysql>=1.1.1,<1.2.0",
-  "cachetools>=5.5.2,<5.6.0",
-  "werkzeug>=3.1.3,<3.2.0",
-  "gevent>=24.11.1,<24.12.0",
+  "Django>=5.2,<5.3",
+  "django-prometheus>=2.5.0,<2.6.0",
+  "django-redis>=7.0.0,<8.0.0",
+  "django-environ>=0.14.0,<0.15.0",
+  "gunicorn>=27.0.1,<28.0.0",
+  "apigw-manager[drf]>=5.0.3,<6.0.0",
+  "blue-krill>=3.2.0,<3.3.0",
+  "python-json-logger>=4.2.0,<5.0.0",
+  "concurrent-log-handler>=0.9.31,<0.10.0",
+  "pymysql>=1.2.4,<2.0.0",
+  "cachetools>=8.0.5,<9.0.0",
+  "werkzeug>=3.1.9,<3.2.0",
+  "gevent>=26.9.0,<27.0.0",
   "colorama==0.4.6",
-  "Markdown>=3.6,<3.7",
-  "email-validator>=2.3.0",
-  "phonenumbers>=9.0.25",
-  "redis>=5.0,<6.0",
-  "opentelemetry-exporter-otlp>=1.44.0,<1.45",
-  "opentelemetry-instrumentation-django>=0.65b0,<0.66",
-  "opentelemetry-instrumentation-requests>=0.65b0,<0.66",
-  "opentelemetry-instrumentation-pymysql>=0.65b0,<0.66",
-  "opentelemetry-instrumentation-logging>=0.65b0,<0.66",
-  "opentelemetry-sdk>=1.44.0,<1.45",
-  "pydantic>=2.11.5",
+  "Markdown>=3.11.4,<4.0.0",
+  "email-validator>=2.4.0",
+  "phonenumbers>=9.0.45",
+  "redis>=8.2.0,<9.0.0",
+  "opentelemetry-exporter-otlp>=1.46.1,<1.47",
+  "opentelemetry-instrumentation-django>=0.67b1,<0.68",
+  "opentelemetry-instrumentation-requests>=0.67b1,<0.68",
+  "opentelemetry-instrumentation-pymysql>=0.67b1,<0.68",
+  "opentelemetry-instrumentation-logging>=0.67b1,<0.68",
+  "opentelemetry-sdk>=1.46.1,<1.47",
+  "pydantic>=2.14.4",
   "bk-kms-sdk>=1.0.0,<2",
 ]
 
 [dependency-groups]
 dev = [
-  "pre-commit>=3.0.0",
-  "pytest>=7.0.0",
-  "pytest-mock>=3.12.0",
-  "ruff>=0.3.0",
-  "mypy>=1.8.0",
-  "pytest-django>=4.12.0",
-  "fakeredis>=2.20",
-  "lupa>=2.0",
-  "django-stubs>=6.0.6",
-  "djangorestframework-stubs>=3.17.0",
+  "pre-commit>=4.7.0",
+  "pytest>=9.2.0",
+  "pytest-mock>=3.17.0",
+  "ruff>=0.17.6",
+  "mypy>=2.4.1",
+  "pytest-django>=4.14.0",
+  "fakeredis>=2.41.0",
+  "lupa>=2.8",
+  "django-stubs>=6.1.3",
+  "djangorestframework-stubs>=3.18.2",
   "trustme>=1.2.1",
 ]
 
@@ -55,7 +55,12 @@ addopts = "-v --tb=short -p no:cacheprovider"
 
 [tool.ruff]
 line-length = 119
+# 添加需要额外忽略的目录，比如 Django 自动生成的 migrations 目录
+extend-exclude = [
+  "*/migrations",
+]
 
+[tool.ruff.lint]
 # 每个规则集的具体内容请参考：https://docs.astral.sh/ruff/rules/
 select = [
   "E",
@@ -95,8 +100,9 @@ ignore = [
   "B010",
   # flake8-bugbear: 忽略后，允许在 except 语句块中使用裸的 raise 语句，不要求必须使用 raise ... from
   "B904",
-  # pylint：忽略后，允许定义超过 5 个参数的函数
+  # pylint：忽略后，允许定义超过 5 个参数（含位置参数）的函数
   "PLR0913",
+  "PLR0917",
   # pylint：忽略后，允许直接和 magic value 字面量做比较，因为并非所有情况都适合抽象常量
   "PLR2004",
   # flake8-return: 忽略后，允许在 return 前定义一个临时变量，这有时对可读性有帮助
@@ -116,8 +122,6 @@ ignore = [
   "PERF203",
   # tryceratops: 忽略后，允许抛出异常时，使用较长的字符串作为异常信息，可能会降低异常的可使用性
   "TRY003",
-  # flake80-bugbear: 忽略后，允许在 except 语句块中使用裸的 raise 语句，不要求必须使用 raise ... from
-  "B904",
   # flake8-simplify: 忽略后，允许使用 exception: pass 语句，不要求必须用 contextlib.suppress 替换
   "SIM105",
   # flake8-simplify: 忽略后，不强制要求用三元表达式替换普通的短 if-else 语句
@@ -136,15 +140,10 @@ ignore = [
   "PLW0603",
 ]
 
-# 添加需要额外忽略的目录，比如 Django 自动生成的 migrations 目录
-extend-exclude = [
-  "*/migrations",
-]
-
 [tool.ruff.format]
 quote-style = "double"
 
-[tool.ruff.isort]
+[tool.ruff.lint.isort]
 # 总是显式制定 import section 的顺序
 section-order = [
   "future",

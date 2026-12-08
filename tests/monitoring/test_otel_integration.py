@@ -231,7 +231,7 @@ def test_stop_process_group_waits_for_background_child_after_master_exit(tmp_pat
             pass
         try:
             process.wait(timeout=2)
-        except (ChildProcessError, subprocess.TimeoutExpired):
+        except ChildProcessError, subprocess.TimeoutExpired:
             pass
         if not _wait_for_process_group_exit(pgid, PROCESS_GROUP_KILL_TIMEOUT):
             raise RuntimeError(f"test cleanup could not remove process group {pgid}")
@@ -469,7 +469,7 @@ def test_real_gevent_worker_runs_appconfig_instrumented_https_request(tmp_path: 
                     try:
                         response = urllib.request.urlopen(f"http://localhost:{gunicorn_port}/", timeout=1)
                         break
-                    except (urllib.error.URLError, TimeoutError, ConnectionError):
+                    except urllib.error.URLError, TimeoutError, ConnectionError:
                         time.sleep(0.1)
 
                 assert response is not None, output.read_text()
@@ -523,7 +523,7 @@ def test_appconfig_instrumentation_starts_real_gevent_gunicorn(tmp_path: Path):
                 try:
                     response = urllib.request.urlopen(f"http://localhost:{port}/ping", timeout=1)
                     break
-                except (urllib.error.URLError, TimeoutError, ConnectionError):
+                except urllib.error.URLError, TimeoutError, ConnectionError:
                     time.sleep(0.1)
 
             assert response is not None, output.read_text()

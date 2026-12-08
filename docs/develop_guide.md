@@ -24,7 +24,7 @@ blueking-cmsi/
 
 ## 前置准备
 
-1. **Python 3.11+ 与 uv**（本项目使用 [uv](https://docs.astral.sh/uv/) 管理虚拟环境与依赖）：
+1. **Python 3.14 与 uv**（本项目使用 [uv](https://docs.astral.sh/uv/) 管理虚拟环境与依赖）：
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh

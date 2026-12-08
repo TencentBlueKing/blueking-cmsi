@@ -1,4 +1,7 @@
-FROM mirrors.tencent.com/blueking/python:3.11.14-ts4 AS runtime
+ARG IMAGE=hub.bktencent.com/blueking/python
+ARG TAG=3.14-tencentos4
+
+FROM ${IMAGE}:${TAG} AS runtime
 
 WORKDIR /app
 
@@ -17,7 +20,7 @@ RUN dnf install -y \
 
 FROM runtime AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /bin/
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev
