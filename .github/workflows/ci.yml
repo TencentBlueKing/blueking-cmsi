@@ -48,6 +48,9 @@ jobs:
       - name: Ruff lint check
         run: uv run ruff check --force-exclude bkcmsi tests
 
+      - name: Architecture dependency check
+        run: uv run lint-imports
+
   test:
     name: Test
     runs-on: ubuntu-latest

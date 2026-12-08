@@ -15,6 +15,7 @@
 ```bash
 uv run ruff check bkcmsi tests
 uv run ruff format --check bkcmsi tests
+uv run lint-imports
 uv run pytest
 ```
 
