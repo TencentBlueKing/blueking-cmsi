@@ -28,8 +28,8 @@ bkcmsi/plugins/
 
 ```python
 class ChannelAdapter(ABC):
-    id: str                                            # 适配器唯一标识
-    accepted_address_types: dict[str, AddressType]     # 渠道 → 该渠道接受的地址类型
+    id: str  # 适配器唯一标识
+    accepted_address_types: dict[str, AddressType]  # 渠道 → 该渠道接受的地址类型
 
     @classmethod
     def get_credential_headers(cls) -> dict[str, str]:
@@ -39,10 +39,10 @@ class ChannelAdapter(ABC):
     @abstractmethod
     def send(
         self,
-        channel_type: str,          # 渠道类型，如 "sms", "mail"
-        channel_settings: dict,     # 渠道配置（来自 TenantChannel.settings）
+        channel_type: str,  # 渠道类型，如 "sms", "mail"
+        channel_settings: dict,  # 渠道配置（来自 TenantChannel.settings）
         items: list[DeliveryItem],  # 已确定地址的投递项
-        message_data: dict,         # 消息内容
+        message_data: dict,  # 消息内容
         context: AdapterContext | None = None,  # 调用上下文（凭据等）
     ) -> AdapterSendResult:
         pass
@@ -78,9 +78,9 @@ accepted_address_types = {
 ```python
 @dataclass(frozen=True)
 class AdapterSendResult:
-    succeeded: list[str] = []                    # 成功的 item.key
-    failed: dict[str, RecipientFailureReason] = {}        # 失败的 item.key → 失败原因
-    message: str = ""                            # 结果说明
+    succeeded: list[str] = []  # 成功的 item.key
+    failed: dict[str, RecipientFailureReason] = {}  # 失败的 item.key → 失败原因
+    message: str = ""  # 结果说明
 ```
 
 ### BaseAdapterError — 整批无法投递

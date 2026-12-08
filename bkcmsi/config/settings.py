@@ -40,7 +40,7 @@ from bkcmsi.config.kms import get_env
 
 pymysql.install_as_MySQLdb()
 # Patch version info to forcedly pass Django client check.
-# Django 4.2 requires mysqlclient >= 1.4.3; keep this >= that lower bound.
+# Django 5.2 requires mysqlclient >= 1.4.3; keep this >= that lower bound.
 pymysql.version_info = 1, 4, 6, "final", 0
 
 
@@ -396,7 +396,7 @@ def build_logging_config(
                 "datefmt": "%Y-%m-%d %H:%M:%S",
             },
             "verbose_json": {
-                "()": "pythonjsonlogger.jsonlogger.JsonFormatter",
+                "()": "pythonjsonlogger.json.JsonFormatter",
                 "fmt": (
                     "%(name)s %(levelname)s %(asctime)s %(pathname)s %(lineno)d "
                     "%(funcName)s %(process)d %(thread)d %(request_id)s %(gateway_request_id)s "
@@ -532,8 +532,7 @@ CACHES: Dict[str, Any] = {
                 # redis-py 默认不会关闭连接，可能会造成连接过多，导致 Redis 无法服务，因此需要设置最大值连接数
                 "max_connections": REDIS_MAX_CONNECTIONS,
                 # redis-py will send SETINFO command, not valid for older version redis
-                "lib_name": None,
-                "lib_version": None,
+                "driver_info": None,
             },
         },
     },

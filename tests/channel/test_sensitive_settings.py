@@ -14,6 +14,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
+import time
+
 import pytest
 from django.db import connection
 
@@ -161,8 +163,6 @@ class TestCascadeDelete:
 class TestPerformance:
     def test_get_settings_within_budget(self, channel):
         """AC-P01：get_settings() 端到端 ≤5ms（含一次 sensitive_infos 查询）"""
-        import time
-
         channel.set_settings({"smtp_host": "smtp.example.com", "smtp_pwd": "s3cret"})
 
         fresh = TenantChannel.objects.get(pk=channel.pk)

@@ -8,7 +8,7 @@
 
 ## 开发环境与规范
 
-1. 请参照 [本地开发指引](develop_guide.md) 使用 `uv` 初始化 Python 3.11+ 环境并启用 `pre-commit`。
+1. 请参照 [本地开发指引](develop_guide.md) 使用 `uv` 初始化 Python 3.14 环境并启用 `pre-commit`。
 2. 代码分层约束遵循 `api → biz → (plugins | components | apps | monitoring) → common → utils` 单向依赖原则。
 3. 提交前请确保所有检查与测试通过：
 
