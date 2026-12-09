@@ -71,18 +71,49 @@ def test_resolve_sampler_uses_known_sampler(settings):
 
 
 def test_lazy_batch_span_processor_defers_worker_creation(mocker):
-    batch_processor = mocker.patch("bkcmsi.monitoring.tracing.otel.BatchProcessor")
+    batch_processor = mocker.patch("bkcmsi.monitoring.tracing.otel.BatchSpanProcessor")
     exporter = mocker.Mock()
+    unsampled_span = mocker.Mock()
+    unsampled_span.context.trace_flags.sampled = False
+    sampled_span = mocker.Mock()
+    sampled_span.context.trace_flags.sampled = True
+
+    processor = otel.LazyBatchSpanProcessor(exporter)
+    processor.on_end(unsampled_span)
+
+    batch_processor.assert_not_called()
+
+    processor.on_end(sampled_span)
+    processor.on_end(sampled_span)
+
+    batch_processor.assert_called_once_with(
+        span_exporter=exporter,
+        max_queue_size=None,
+        schedule_delay_millis=None,
+        max_export_batch_size=None,
+        export_timeout_millis=None,
+        meter_provider=None,
+    )
+    assert batch_processor.return_value.on_end.call_count == 2
+    assert processor.force_flush(1234) is batch_processor.return_value.force_flush.return_value
+    batch_processor.return_value.force_flush.assert_called_once_with(1234)
+    processor.shutdown()
+    batch_processor.return_value.shutdown.assert_called_once_with()
+
+
+def test_lazy_batch_span_processor_shutdown_and_flush_before_init_are_noop(mocker):
+    batch_processor = mocker.patch("bkcmsi.monitoring.tracing.otel.BatchSpanProcessor")
+    exporter = mocker.Mock()
+    sampled_span = mocker.Mock()
+    sampled_span.context.trace_flags.sampled = True
 
     processor = otel.LazyBatchSpanProcessor(exporter)
 
-    batch_processor.assert_not_called()
-    first = processor._batch_processor
-    second = processor._batch_processor
+    assert processor.force_flush() is True
+    processor.shutdown()
+    processor.on_end(sampled_span)
 
-    batch_processor.assert_called_once()
-    assert first is batch_processor.return_value
-    assert second is first
+    batch_processor.assert_not_called()
 
 
 def test_setup_trace_config_uses_grpc_exporter(settings, mocker):

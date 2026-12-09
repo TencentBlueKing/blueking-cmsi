@@ -21,21 +21,16 @@ import grpc.experimental.gevent
 from django.conf import settings
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.metrics import MeterProvider, get_meter_provider
-from opentelemetry.sdk._shared_internal import BatchProcessor
-from opentelemetry.sdk._shared_internal._processor_metrics import create_processor_metrics
-from opentelemetry.sdk.environment_variables import OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
-from opentelemetry.sdk.environment_variables._internal import parse_boolean_environment_variable
+from opentelemetry.metrics import MeterProvider
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.sampling import _KNOWN_SAMPLERS, Sampler
-from opentelemetry.semconv._incubating.attributes.otel_attributes import OtelComponentTypeValues
 
 from bkcmsi.monitoring.tracing.instrumentor import CMSIInstrumentor
 
 
-class LazyBatchSpanProcessor(BatchSpanProcessor):
+class LazyBatchSpanProcessor(SpanProcessor):
     def __init__(
         self,
         span_exporter: SpanExporter,
@@ -46,59 +41,49 @@ class LazyBatchSpanProcessor(BatchSpanProcessor):
         meter_provider: MeterProvider | None = None,
     ):
         self._span_exporter = span_exporter
-        self._max_queue_size = (
-            max_queue_size if max_queue_size is not None else BatchSpanProcessor._default_max_queue_size()
-        )
-        self._schedule_delay_millis = (
-            schedule_delay_millis
-            if schedule_delay_millis is not None
-            else BatchSpanProcessor._default_schedule_delay_millis()
-        )
-        self._max_export_batch_size = (
-            max_export_batch_size
-            if max_export_batch_size is not None
-            else BatchSpanProcessor._default_max_export_batch_size()
-        )
-        self._export_timeout_millis = (
-            export_timeout_millis
-            if export_timeout_millis is not None
-            else BatchSpanProcessor._default_export_timeout_millis()
-        )
-        self._meter_provider = meter_provider or get_meter_provider()
-        self._batch_processor_initialized = False
-        self._inner_batch_processor: BatchProcessor | None = None
+        self._max_queue_size = max_queue_size
+        self._schedule_delay_millis = schedule_delay_millis
+        self._max_export_batch_size = max_export_batch_size
+        self._export_timeout_millis = export_timeout_millis
+        self._meter_provider = meter_provider
+        self._processor: BatchSpanProcessor | None = None
+        self._shutdown = False
         self._lock = threading.Lock()
-        BatchSpanProcessor._validate_arguments(
-            self._max_queue_size,
-            self._schedule_delay_millis,
-            self._max_export_batch_size,
-        )
 
-    @property
-    def _batch_processor(self) -> BatchProcessor:
-        if not self._batch_processor_initialized:
+    def _get_processor(self) -> BatchSpanProcessor | None:
+        if self._processor is None and not self._shutdown:
             with self._lock:
-                if not self._batch_processor_initialized:
-                    metrics = create_processor_metrics(
-                        "traces",
-                        OtelComponentTypeValues.BATCHING_SPAN_PROCESSOR,
-                        self._meter_provider,
-                        capacity=self._max_queue_size,
-                        enabled=parse_boolean_environment_variable(
-                            OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED,
-                        ),
-                    )
-                    self._inner_batch_processor = BatchProcessor(
-                        exporter=self._span_exporter,
+                if self._processor is None and not self._shutdown:
+                    self._processor = BatchSpanProcessor(
+                        span_exporter=self._span_exporter,
+                        max_queue_size=self._max_queue_size,
                         schedule_delay_millis=self._schedule_delay_millis,
                         max_export_batch_size=self._max_export_batch_size,
                         export_timeout_millis=self._export_timeout_millis,
-                        max_queue_size=self._max_queue_size,
-                        exporting="Span",
-                        metrics=metrics,
+                        meter_provider=self._meter_provider,
                     )
-                    self._batch_processor_initialized = True
-        return self._inner_batch_processor  # type: ignore[return-value]
+        return self._processor
+
+    def on_end(self, span: ReadableSpan) -> None:
+        if not (span.context and span.context.trace_flags.sampled):
+            return
+        processor = self._get_processor()
+        if processor is not None:
+            processor.on_end(span)
+
+    def shutdown(self) -> None:
+        with self._lock:
+            self._shutdown = True
+            processor = self._processor
+        if processor is not None:
+            processor.shutdown()
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        with self._lock:
+            processor = self._processor
+        if processor is None:
+            return True
+        return processor.force_flush(timeout_millis)
 
 
 _setup_lock = threading.Lock()
