@@ -21,70 +21,12 @@ import grpc.experimental.gevent
 from django.conf import settings
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.metrics import MeterProvider
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.sampling import _KNOWN_SAMPLERS, Sampler
 
 from bkcmsi.monitoring.tracing.instrumentor import CMSIInstrumentor
-
-
-class LazyBatchSpanProcessor(SpanProcessor):
-    def __init__(
-        self,
-        span_exporter: SpanExporter,
-        max_queue_size: int | None = None,
-        schedule_delay_millis: float | None = None,
-        max_export_batch_size: int | None = None,
-        export_timeout_millis: float | None = None,
-        meter_provider: MeterProvider | None = None,
-    ):
-        self._span_exporter = span_exporter
-        self._max_queue_size = max_queue_size
-        self._schedule_delay_millis = schedule_delay_millis
-        self._max_export_batch_size = max_export_batch_size
-        self._export_timeout_millis = export_timeout_millis
-        self._meter_provider = meter_provider
-        self._processor: BatchSpanProcessor | None = None
-        self._shutdown = False
-        self._lock = threading.Lock()
-
-    def _get_processor(self) -> BatchSpanProcessor | None:
-        if self._processor is None and not self._shutdown:
-            with self._lock:
-                if self._processor is None and not self._shutdown:
-                    self._processor = BatchSpanProcessor(
-                        span_exporter=self._span_exporter,
-                        max_queue_size=self._max_queue_size,
-                        schedule_delay_millis=self._schedule_delay_millis,
-                        max_export_batch_size=self._max_export_batch_size,
-                        export_timeout_millis=self._export_timeout_millis,
-                        meter_provider=self._meter_provider,
-                    )
-        return self._processor
-
-    def on_end(self, span: ReadableSpan) -> None:
-        if not (span.context and span.context.trace_flags.sampled):
-            return
-        processor = self._get_processor()
-        if processor is not None:
-            processor.on_end(span)
-
-    def shutdown(self) -> None:
-        with self._lock:
-            self._shutdown = True
-            processor = self._processor
-        if processor is not None:
-            processor.shutdown()
-
-    def force_flush(self, timeout_millis: int = 30000) -> bool:
-        with self._lock:
-            processor = self._processor
-        if processor is None:
-            return True
-        return processor.force_flush(timeout_millis)
-
 
 _setup_lock = threading.Lock()
 
@@ -111,7 +53,7 @@ def setup_trace_config() -> TracerProvider:
             headers={"x-bk-token": settings.OTEL_DATA_TOKEN},
             insecure=True,
         )
-        provider.add_span_processor(LazyBatchSpanProcessor(exporter))
+        provider.add_span_processor(BatchSpanProcessor(exporter))
         trace.set_tracer_provider(provider)
         return provider
 
