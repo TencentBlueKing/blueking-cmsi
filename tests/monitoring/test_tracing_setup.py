@@ -25,7 +25,6 @@ from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 
 import bkcmsi.monitoring.tracing as tracing_package
-from bkcmsi.monitoring.tracing import otel
 from bkcmsi.monitoring.tracing.apps import TracingConfig
 from bkcmsi.monitoring.tracing.instrumentor import CMSIInstrumentor
 from bkcmsi.monitoring.tracing.otel import _resolve_sampler, build_resource, setup_by_settings, setup_trace_config
@@ -70,21 +69,6 @@ def test_resolve_sampler_uses_known_sampler(settings):
     assert _resolve_sampler() is _KNOWN_SAMPLERS["always_off"]
 
 
-def test_lazy_batch_span_processor_defers_worker_creation(mocker):
-    batch_processor = mocker.patch("bkcmsi.monitoring.tracing.otel.BatchProcessor")
-    exporter = mocker.Mock()
-
-    processor = otel.LazyBatchSpanProcessor(exporter)
-
-    batch_processor.assert_not_called()
-    first = processor._batch_processor
-    second = processor._batch_processor
-
-    batch_processor.assert_called_once()
-    assert first is batch_processor.return_value
-    assert second is first
-
-
 def test_setup_trace_config_uses_grpc_exporter(settings, mocker):
     settings.OTEL_GRPC_URL = "collector.example.com:4317"
     settings.OTEL_DATA_TOKEN = "token"
@@ -101,7 +85,7 @@ def test_setup_trace_config_uses_grpc_exporter(settings, mocker):
     mocker.patch("bkcmsi.monitoring.tracing.otel._resolve_sampler", return_value=sampler)
     provider_factory = mocker.patch("bkcmsi.monitoring.tracing.otel.TracerProvider", return_value=provider)
     exporter_factory = mocker.patch("bkcmsi.monitoring.tracing.otel.OTLPSpanExporter", return_value=exporter)
-    processor_factory = mocker.patch("bkcmsi.monitoring.tracing.otel.LazyBatchSpanProcessor", return_value=processor)
+    processor_factory = mocker.patch("bkcmsi.monitoring.tracing.otel.BatchSpanProcessor", return_value=processor)
     set_provider = mocker.patch("bkcmsi.monitoring.tracing.otel.trace.set_tracer_provider")
 
     result = setup_trace_config()
@@ -137,7 +121,7 @@ def test_setup_trace_config_initializes_grpc_gevent_before_exporter(settings, mo
         side_effect=lambda **kwargs: events.append("exporter") or exporter,
     )
     mocker.patch("bkcmsi.monitoring.tracing.otel.TracerProvider", return_value=provider)
-    mocker.patch("bkcmsi.monitoring.tracing.otel.LazyBatchSpanProcessor")
+    mocker.patch("bkcmsi.monitoring.tracing.otel.BatchSpanProcessor")
     mocker.patch("bkcmsi.monitoring.tracing.otel.trace.set_tracer_provider")
 
     setup_trace_config()
@@ -172,7 +156,7 @@ def test_setup_by_settings_initializes_only_once(settings, mocker):
     mocker.patch("bkcmsi.monitoring.tracing.otel.build_resource")
     mocker.patch("bkcmsi.monitoring.tracing.otel._resolve_sampler")
     exporter_factory = mocker.patch("bkcmsi.monitoring.tracing.otel.OTLPSpanExporter")
-    mocker.patch("bkcmsi.monitoring.tracing.otel.LazyBatchSpanProcessor")
+    mocker.patch("bkcmsi.monitoring.tracing.otel.BatchSpanProcessor")
     mocker.patch("bkcmsi.monitoring.tracing.otel.trace.set_tracer_provider")
     mocker.patch("bkcmsi.monitoring.tracing.otel.trace.get_tracer_provider", side_effect=[proxy_provider, provider])
     mocker.patch("gevent.monkey.is_module_patched", return_value=False)
