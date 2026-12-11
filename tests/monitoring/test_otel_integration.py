@@ -421,14 +421,14 @@ class HTTPSProbeHandler(BaseHTTPRequestHandler):
         return
 
 
-def test_real_gevent_worker_runs_appconfig_instrumented_https_request(tmp_path: Path):
+def test_real_gevent_worker_runs_wsgi_instrumented_https_request(tmp_path: Path):
     output = tmp_path / "gunicorn-https-probe.log"
     with _https_probe_server() as (https_server, _, ca_path):
         env = _isolated_env(
             DJANGO_SETTINGS_MODULE="bkcmsi.config.settings",
             ENABLE_OTEL_TRACE="true",
             OTEL_SAMPLER="always_off",
-            OTEL_GRPC_URL="localhost:4317",
+            OTEL_HTTP_URL="http://localhost:4318/v1/traces",
             OTEL_DATA_TOKEN="test-token",
             BK_APP_SECRET="test-secret",
             BK_API_URL_TMPL="http://bkapi.example.com/api/{api_name}/",
@@ -479,7 +479,7 @@ def test_real_gevent_worker_runs_appconfig_instrumented_https_request(tmp_path: 
 
     assert payload["gevent_socket_patched_before_probe_imports"] is True
     assert payload["gevent_ssl_patched_before_probe_imports"] is True
-    assert payload["appconfig_enabled"] is True
+    assert payload["wsgi_enabled"] is True
     assert payload["otel_initialized"] is True
     assert payload["https_status"] == 200
     assert TRACEPARENT_PATTERN.fullmatch(HTTPSProbeHandler.traceparent)
@@ -489,12 +489,12 @@ def test_real_gevent_worker_runs_appconfig_instrumented_https_request(tmp_path: 
         os.killpg(process.pid, 0)
 
 
-def test_appconfig_instrumentation_starts_real_gevent_gunicorn(tmp_path: Path):
+def test_wsgi_instrumentation_starts_real_gevent_gunicorn(tmp_path: Path):
     output = tmp_path / "start-otel.log"
     env = _isolated_env(
         ENABLE_OTEL_TRACE="true",
         OTEL_SAMPLER="always_off",
-        OTEL_GRPC_URL="localhost:4317",
+        OTEL_HTTP_URL="http://localhost:4318/v1/traces",
         OTEL_DATA_TOKEN="test-token",
         BK_APP_SECRET="test-secret",
         BK_API_URL_TMPL="http://bkapi.example.com/api/{api_name}/",
