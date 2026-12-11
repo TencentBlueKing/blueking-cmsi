@@ -138,7 +138,7 @@ dependencies = [
     { name = "gevent" },
     { name = "gunicorn" },
     { name = "markdown" },
-    { name = "opentelemetry-exporter-otlp" },
+    { name = "opentelemetry-exporter-otlp-proto-http" },
     { name = "opentelemetry-instrumentation-django" },
     { name = "opentelemetry-instrumentation-logging" },
     { name = "opentelemetry-instrumentation-pymysql" },
@@ -184,7 +184,7 @@ requires-dist = [
     { name = "gevent", specifier = ">=26.9.0,<27.0.0" },
     { name = "gunicorn", specifier = ">=27.0.1,<28.0.0" },
     { name = "markdown", specifier = ">=3.11.4,<4.0.0" },
-    { name = "opentelemetry-exporter-otlp", specifier = ">=1.46.1,<1.47" },
+    { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.46.1,<1.47" },
     { name = "opentelemetry-instrumentation-django", specifier = ">=0.67b1,<0.68" },
     { name = "opentelemetry-instrumentation-logging", specifier = ">=0.67b1,<0.68" },
     { name = "opentelemetry-instrumentation-pymysql", specifier = ">=0.67b1,<0.68" },
@@ -809,27 +809,6 @@ wheels = [
 ]
 
 [[package]]
-name = "grpcio"
-version = "1.86.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/77/64/2214f0af4d25a57e73a65cc98d6a0148a784aef0c6697030a7ac9f609ac6/grpcio-1.86.0.tar.gz", hash = "sha256:2abff0d9fc4ddf18b9cc5ad9c6464065eadd8166dbf752ca8321f69932173975", size = 14358146, upload-time = "2026-11-30T12:20:46.922Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/4e/ee6ea8538060936c435447ecc6def4b2e20b165fae9337c4a48b2dc055c7/grpcio-1.86.0-cp314-cp314-linux_armv7l.whl", hash = "sha256:3d7fe49fadd809f39ed3ee4efd521416e702e925fce8d44ae9dd871664f18c60", size = 6592752, upload-time = "2026-11-30T12:19:58.891Z" },
-    { url = "https://files.pythonhosted.org/packages/c8/33/bf058d21cae540c9b68143c422412b71b42720357ab34493841132c56ec9/grpcio-1.86.0-cp314-cp314-macosx_11_0_universal2.whl", hash = "sha256:d0346dfab4babf8741b403eb52bc266c832959a81fb566b9eeb6e9ab3827b7e3", size = 12563139, upload-time = "2026-11-30T12:20:01.114Z" },
-    { url = "https://files.pythonhosted.org/packages/35/4d/a82b0229b50afa495f34a8a0c53bc5f5827e2e150814a11a774838d59200/grpcio-1.86.0-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:548ea59c81a96cb4b6f6fcc3053f699936a863c627a45384d38c5b70c3a36dd9", size = 7162151, upload-time = "2026-11-30T12:20:04.849Z" },
-    { url = "https://files.pythonhosted.org/packages/e8/41/eb8e6359b96e549d3bbf03134c9fefaf8424667798aee4517ccb60472f04/grpcio-1.86.0-cp314-cp314-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:57c2ce15038c54822956bacc7747aa705ae39e85d82a8c35ef5a26a4e680438d", size = 8016921, upload-time = "2026-11-30T12:20:06.908Z" },
-    { url = "https://files.pythonhosted.org/packages/d6/a7/c39ffd238494c24d0c713570f7a6a09041ce2af1002a9bfc4ab53609a8ef/grpcio-1.86.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:3eab914117329874ce1b1906c64046d5059ac86a04679198ec9313571fd1a37d", size = 7393345, upload-time = "2026-11-30T12:20:09.084Z" },
-    { url = "https://files.pythonhosted.org/packages/ca/36/4edad57fc032fa1d11fc555379cc16a6ae0690acd234183bb5cbaaa2404a/grpcio-1.86.0-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:47ff57b52b733cf9b1e25efa7050d565286a9adaa0b86cda93ead1a61fb8138b", size = 7922039, upload-time = "2026-11-30T12:20:11.153Z" },
-    { url = "https://files.pythonhosted.org/packages/94/2b/a6110f5ec7909d4eead0241ba37802e15cf77c8a462d2134bce52ae2d528/grpcio-1.86.0-cp314-cp314-musllinux_1_2_i686.whl", hash = "sha256:0108144acfc20b248ff6c015fa08aaf74d4f8c306f652d51a1d84dfe8f84c8d5", size = 9013132, upload-time = "2026-11-30T12:20:13.462Z" },
-    { url = "https://files.pythonhosted.org/packages/12/2c/321eb1eee7931d4f51ec3ee3c36ac1ae7a8dcaed26d8b20e63a005d2ce21/grpcio-1.86.0-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:5a4bce60490d6a89fd519d864c1109162b9d10ddab7e2d59f1d8df1e78519f4a", size = 8315828, upload-time = "2026-11-30T12:20:16.107Z" },
-    { url = "https://files.pythonhosted.org/packages/dc/4c/7d3e38d29d400f5f556708268d9e78d615a4e7abde68441924ba272ddaa9/grpcio-1.86.0-cp314-cp314-win32.whl", hash = "sha256:b1f9f2bdb8d9c744e3d3f6fc5f2317dd42338d824f5fe967a7f3de898c874815", size = 4632841, upload-time = "2026-11-30T12:20:18.157Z" },
-    { url = "https://files.pythonhosted.org/packages/b9/fa/f462a869a065c2bacc80db30de76f624eafc88db29f4ca76298b2f3539e3/grpcio-1.86.0-cp314-cp314-win_amd64.whl", hash = "sha256:03d72aae6f35a5b6b6f00fe077153e2ddeb47cd936d791f0a236b587a425816f", size = 5517481, upload-time = "2026-11-30T12:20:19.84Z" },
-]
-
-[[package]]
 name = "gunicorn"
 version = "27.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1151,19 +1130,6 @@ requests = [
 ]
 
 [[package]]
-name = "opentelemetry-exporter-otlp"
-version = "1.46.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "opentelemetry-exporter-otlp-proto-grpc" },
-    { name = "opentelemetry-exporter-otlp-proto-http" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/c2/ab06e0b3ef376c865af78d2be6ee6b6cab7f99944a24c1cb6d3a9bf95ed9/opentelemetry_exporter_otlp-1.46.1.tar.gz", hash = "sha256:d05ed8e6872239c3d08d1dd9ba304b11aa78b367888fa304f97fdc8574deda85", size = 6100, upload-time = "2026-12-04T21:26:05.847Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/86/00/468396a5288ae0aacbf11040c44498f517ec933b96fc2cfb92f5c3dbf2eb/opentelemetry_exporter_otlp-1.46.1-py3-none-any.whl", hash = "sha256:a1b994008be8f604b6cc77d7597104bb639477121e6214cf283e84ea5faf2097", size = 6736, upload-time = "2026-12-04T21:25:45.024Z" },
-]
-
-[[package]]
 name = "opentelemetry-exporter-otlp-common"
 version = "0.67b1"
 source = { registry = "https://pypi.org/simple" }
@@ -1185,25 +1151,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/4b/cd/45da1ba26eb0e895d13c3289d6c1d629b785327d508207fa4032bdae65c7/opentelemetry_exporter_otlp_proto_common-1.46.1.tar.gz", hash = "sha256:5f41c35139e0979c1eb5268cebdb4beed84fbd53f957c966a886f77b28669d95", size = 20039, upload-time = "2026-12-04T21:26:08.628Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/66/00/d9411780634917e0303e458841c60ce667e68c843575c0b258027b699f22/opentelemetry_exporter_otlp_proto_common-1.46.1-py3-none-any.whl", hash = "sha256:5af8affe98740d4c20e413bff798f91331ded047a8d1e6ddafc75251a450e0bc", size = 15929, upload-time = "2026-12-04T21:25:49.343Z" },
-]
-
-[[package]]
-name = "opentelemetry-exporter-otlp-proto-grpc"
-version = "1.46.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "googleapis-common-protos" },
-    { name = "grpcio" },
-    { name = "opentelemetry-api" },
-    { name = "opentelemetry-exporter-otlp-common" },
-    { name = "opentelemetry-exporter-otlp-proto-common" },
-    { name = "opentelemetry-proto" },
-    { name = "opentelemetry-sdk" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ea/06/b5c68ba691c9df014bfc4d561b9f8c02350ba984c12907b1eceb0383ed3a/opentelemetry_exporter_otlp_proto_grpc-1.46.1.tar.gz", hash = "sha256:f63596ab0b0558261d32c1d6c0dd0aa79e0fb278f1a0946003e04958e1d1efc7", size = 28893, upload-time = "2026-12-04T21:26:09.163Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e7/46/618015bd8e321c2cf2a4ade4cf7f75a2c045ce53eeb18db663b6fb061faf/opentelemetry_exporter_otlp_proto_grpc-1.46.1-py3-none-any.whl", hash = "sha256:3a55e38bf05e1cb8dc90279e92ad4f38d16f5b2cfc664896cce3c330879c5385", size = 20643, upload-time = "2026-12-04T21:25:50.417Z" },
 ]
 
 [[package]]

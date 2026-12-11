@@ -93,7 +93,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "django_prometheus",
-    "bkcmsi.monitoring.tracing.apps.TracingConfig",
     "apigw_manager.apigw",
     "apigw_manager.drf",
     "bkcmsi.home",
@@ -651,7 +650,8 @@ HEALTHZ_PROBES = env.list(
 
 ENABLE_OTEL_TRACE = env.bool("ENABLE_OTEL_TRACE", default=False)
 OTEL_SERVICE_NAME = env.str("OTEL_SERVICE_NAME", default="bk-cmsi")
-OTEL_GRPC_URL = env.str("OTEL_GRPC_URL", default="")
+# OTEL 上报地址（http，如 http://<host>:4318/v1/traces）
+OTEL_HTTP_URL = env.str("OTEL_HTTP_URL", default="")
 OTEL_DATA_TOKEN = env.str("OTEL_DATA_TOKEN", default="")
 OTEL_SAMPLER = env.str("OTEL_SAMPLER", default="always_on")
 

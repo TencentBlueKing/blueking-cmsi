@@ -25,8 +25,15 @@ https://docs.djangoproject.com/en/1.11/howto/deployment/wsgi/
 
 import os
 
-from django.core.wsgi import get_wsgi_application
+import django
+from django.core.handlers.wsgi import WSGIHandler
+
+from bkcmsi.monitoring.tracing.otel import setup_by_settings
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "bkcmsi.config.settings")
 
-application = get_wsgi_application()
+django.setup(set_prefix=False)
+# 必须在 WSGIHandler() 加载 middleware 之前完成 OTel 初始化，确保 DjangoInstrumentor 注入的中间件生效
+setup_by_settings()
+
+application = WSGIHandler()
