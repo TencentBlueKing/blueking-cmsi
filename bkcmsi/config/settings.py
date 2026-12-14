@@ -650,7 +650,7 @@ HEALTHZ_PROBES = env.list(
 
 ENABLE_OTEL_TRACE = env.bool("ENABLE_OTEL_TRACE", default=False)
 OTEL_SERVICE_NAME = env.str("OTEL_SERVICE_NAME", default="bk-cmsi")
-# OTEL 上报地址（http）
+# OTEL 上报地址（完整 HTTP URL，需包含路径，如 http://<host>:4318/v1/traces）
 OTEL_HTTP_URL = env.str("OTEL_HTTP_URL", default="")
 OTEL_DATA_TOKEN = env.str("OTEL_DATA_TOKEN", default="")
 OTEL_SAMPLER = env.str("OTEL_SAMPLER", default="always_on")
