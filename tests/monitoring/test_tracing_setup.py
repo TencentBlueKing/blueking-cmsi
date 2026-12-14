@@ -14,6 +14,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
+import importlib
+import sys
 import tomllib
 from pathlib import Path
 
@@ -24,8 +26,6 @@ from opentelemetry.sdk.trace.sampling import _KNOWN_SAMPLERS
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 
-import bkcmsi.monitoring.tracing as tracing_package
-from bkcmsi.monitoring.tracing.apps import TracingConfig
 from bkcmsi.monitoring.tracing.instrumentor import CMSIInstrumentor
 from bkcmsi.monitoring.tracing.otel import _resolve_sampler, build_resource, setup_by_settings, setup_trace_config
 
@@ -69,8 +69,8 @@ def test_resolve_sampler_uses_known_sampler(settings):
     assert _resolve_sampler() is _KNOWN_SAMPLERS["always_off"]
 
 
-def test_setup_trace_config_uses_grpc_exporter(settings, mocker):
-    settings.OTEL_GRPC_URL = "collector.example.com:4317"
+def test_setup_trace_config_uses_http_exporter(settings, mocker):
+    settings.OTEL_HTTP_URL = "http://collector.example.com:4318/v1/traces"
     settings.OTEL_DATA_TOKEN = "token"
     resource = mocker.sentinel.resource
     sampler = mocker.sentinel.sampler
@@ -79,8 +79,6 @@ def test_setup_trace_config_uses_grpc_exporter(settings, mocker):
     exporter = mocker.sentinel.exporter
     processor = mocker.sentinel.processor
     mocker.patch("bkcmsi.monitoring.tracing.otel.trace.get_tracer_provider", return_value=proxy_provider)
-    socket_patched = mocker.patch("gevent.monkey.is_module_patched", return_value=False)
-    init_gevent = mocker.patch("grpc.experimental.gevent.init_gevent")
     mocker.patch("bkcmsi.monitoring.tracing.otel.build_resource", return_value=resource)
     mocker.patch("bkcmsi.monitoring.tracing.otel._resolve_sampler", return_value=sampler)
     provider_factory = mocker.patch("bkcmsi.monitoring.tracing.otel.TracerProvider", return_value=provider)
@@ -91,44 +89,14 @@ def test_setup_trace_config_uses_grpc_exporter(settings, mocker):
     result = setup_trace_config()
 
     provider_factory.assert_called_once_with(resource=resource, sampler=sampler)
-    socket_patched.assert_called_once_with("socket")
-    init_gevent.assert_not_called()
     exporter_factory.assert_called_once_with(
-        endpoint=settings.OTEL_GRPC_URL,
+        endpoint=settings.OTEL_HTTP_URL,
         headers={"x-bk-token": settings.OTEL_DATA_TOKEN},
-        insecure=True,
     )
     processor_factory.assert_called_once_with(exporter)
     provider.add_span_processor.assert_called_once_with(processor)
     set_provider.assert_called_once_with(provider)
     assert result is provider
-
-
-def test_setup_trace_config_initializes_grpc_gevent_before_exporter(settings, mocker):
-    settings.OTEL_GRPC_URL = "collector.example.com:4317"
-    events = []
-    proxy_provider = trace.ProxyTracerProvider()
-    provider = mocker.Mock()
-    exporter = mocker.sentinel.exporter
-    mocker.patch("bkcmsi.monitoring.tracing.otel.trace.get_tracer_provider", return_value=proxy_provider)
-    mocker.patch("gevent.monkey.is_module_patched", return_value=True)
-    init_gevent = mocker.patch(
-        "grpc.experimental.gevent.init_gevent",
-        side_effect=lambda: events.append("init_gevent"),
-    )
-    exporter_factory = mocker.patch(
-        "bkcmsi.monitoring.tracing.otel.OTLPSpanExporter",
-        side_effect=lambda **kwargs: events.append("exporter") or exporter,
-    )
-    mocker.patch("bkcmsi.monitoring.tracing.otel.TracerProvider", return_value=provider)
-    mocker.patch("bkcmsi.monitoring.tracing.otel.BatchSpanProcessor")
-    mocker.patch("bkcmsi.monitoring.tracing.otel.trace.set_tracer_provider")
-
-    setup_trace_config()
-
-    init_gevent.assert_called_once_with()
-    exporter_factory.assert_called_once()
-    assert events == ["init_gevent", "exporter"]
 
 
 def test_setup_trace_config_reuses_existing_sdk_provider(mocker):
@@ -159,7 +127,6 @@ def test_setup_by_settings_initializes_only_once(settings, mocker):
     mocker.patch("bkcmsi.monitoring.tracing.otel.BatchSpanProcessor")
     mocker.patch("bkcmsi.monitoring.tracing.otel.trace.set_tracer_provider")
     mocker.patch("bkcmsi.monitoring.tracing.otel.trace.get_tracer_provider", side_effect=[proxy_provider, provider])
-    mocker.patch("gevent.monkey.is_module_patched", return_value=False)
     instrument = mocker.patch.object(CMSIInstrumentor, "_instrument")
 
     setup_by_settings()
@@ -170,13 +137,19 @@ def test_setup_by_settings_initializes_only_once(settings, mocker):
     instrument.assert_called_once_with(tracer_provider=provider)
 
 
-def test_tracing_config_ready_sets_up_tracing(mocker):
-    setup = mocker.patch("bkcmsi.monitoring.tracing.apps.setup_by_settings")
-    config = TracingConfig("bkcmsi.monitoring.tracing", tracing_package)
+def test_wsgi_sets_up_tracing_before_wsgi_handler(mocker):
+    events = []
+    mocker.patch("django.setup", side_effect=lambda **kwargs: events.append("django_setup"))
+    mocker.patch("bkcmsi.monitoring.tracing.otel.setup_by_settings", side_effect=lambda: events.append("otel_setup"))
+    mocker.patch(
+        "django.core.handlers.wsgi.WSGIHandler",
+        side_effect=lambda: events.append("wsgi_handler") or mocker.sentinel.app,
+    )
 
-    config.ready()
+    sys.modules.pop("bkcmsi.wsgi", None)
+    importlib.import_module("bkcmsi.wsgi")
 
-    setup.assert_called_once_with()
+    assert events == ["django_setup", "otel_setup", "wsgi_handler"]
 
 
 def test_otel_dependencies_pin_private_api_compatibility_window():
@@ -187,7 +160,7 @@ def test_otel_dependencies_pin_private_api_compatibility_window():
     }
 
     assert requirements["opentelemetry-sdk"].specifier == SpecifierSet(">=1.46.1,<1.47")
-    assert requirements["opentelemetry-exporter-otlp"].specifier == SpecifierSet(">=1.46.1,<1.47")
+    assert requirements["opentelemetry-exporter-otlp-proto-http"].specifier == SpecifierSet(">=1.46.1,<1.47")
     for package in (
         "opentelemetry-instrumentation-django",
         "opentelemetry-instrumentation-requests",

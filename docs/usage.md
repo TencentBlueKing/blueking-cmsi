@@ -161,6 +161,6 @@ uv run python manage.py list_quotas --tenant acme
   - 生产环境使用多 Gunicorn worker 时，配置 `PROMETHEUS_MULTIPROC_DIR` 指向容器内共享目录，`bin/start.sh` 会在 master 启动前自动清理残留 `.db` 文件并聚合各 worker 指标。
   - 核心业务指标：`cmsi_send_requests_total`、`cmsi_send_recipients_total`、`cmsi_send_latency_seconds`、`cmsi_send_failures_total`。
 - **OpenTelemetry 追踪**：
-  - 设置 `ENABLE_OTEL_TRACE=true` 与 `OTEL_GRPC_URL` 后，每个 Gunicorn worker 自动初始化 `TracerProvider` 与 Django / Requests / PyMySQL / Logging 埋点。
+  - 设置 `ENABLE_OTEL_TRACE=true` 与 `OTEL_HTTP_URL`（完整 OTLP/HTTP endpoint，需包含路径，如 `http://<host>:4318/v1/traces`）后，每个 Gunicorn worker 在加载 WSGI 入口（`bkcmsi/wsgi.py`）时自动初始化 `TracerProvider` 与 Django / Requests / PyMySQL / Logging 埋点（`manage.py` 等 CLI 命令不触发）。
 - **发送事件日志（`cmsi.send`）**：
   - 每次发送由 `bkcmsi.biz.sending.observability` 输出一条 INFO 级结构化 JSON 日志，包含租户、调用方应用、渠道、各适配器收件人成败统计与耗时；即使全局 `LOG_LEVEL=ERROR`，该 logger 仍保持 INFO 输出以便日志平台采集。

@@ -8,6 +8,7 @@ if [[ -n "${PROMETHEUS_MULTIPROC_DIR:-}" ]]; then
     rm -f -- "${PROMETHEUS_MULTIPROC_DIR}"/*.db
 fi
 
+# 注意：请勿开启 --preload，OTel 在 wsgi.py 中按 Worker 进程独立初始化，开启 --preload 会导致导出线程跨 fork 失效
 exec gunicorn bkcmsi.wsgi \
     --config bkcmsi/config/gunicorn.py \
     -k gevent \
