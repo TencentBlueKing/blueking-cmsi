@@ -38,8 +38,8 @@ class TestSensitiveFieldsDeclaration:
             ("mail", {"smtp_pwd"}),
             ("sms", {"qcloud_app_key"}),
             ("voice", {"qcloud_app_key"}),
-            ("weixin", {"wx_secret", "wx_token", "corp_secret"}),
-            ("rtx", set()),
+            ("weixin", {"wx_secret", "wx_token", "corp_secret", "default_sender"}),
+            ("rtx", {"default_sender"}),
         ],
     )
     def test_declared_sensitive_fields(self, channel_type, expected):
