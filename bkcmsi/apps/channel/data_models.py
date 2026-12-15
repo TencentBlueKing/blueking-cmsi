@@ -71,11 +71,19 @@ class WeixinSettings(BaseChannelSettings):
     agent_id: str = ""
     to_user: str = ""
 
-    sensitive_fields = ["wx_secret", "wx_token", "corp_secret"]
+    # 租户级默认发送方（如企业微信应用号 / 机器人 webhook key）
+    default_sender: str = ""
+    default_sender_type: str = ""
+
+    sensitive_fields = ["wx_secret", "wx_token", "corp_secret", "default_sender"]
 
 
 class RtxSettings(BaseChannelSettings):
-    sensitive_fields = []
+    # 租户级默认发送方（如企业微信应用号 / 机器人 webhook key）
+    default_sender: str = ""
+    default_sender_type: str = ""
+
+    sensitive_fields = ["default_sender"]
 
 
 _CHANNEL_SETTINGS_CLS_MAP: dict[str, type[BaseChannelSettings]] = {

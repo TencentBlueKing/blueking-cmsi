@@ -100,13 +100,27 @@ class TestSetSettings:
 
     def test_multiple_sensitive_fields(self, weixin_channel_type, db):
         ch = TenantChannel.objects.create(tenant_id="t2", channel_type=weixin_channel_type, settings={})
-        ch.set_settings({"corp_id": "corp", "corp_secret": "cs", "wx_secret": "ws", "agent_id": "1"})
+        ch.set_settings(
+            {
+                "corp_id": "corp",
+                "corp_secret": "cs",
+                "wx_secret": "ws",
+                "agent_id": "1",
+                "default_sender": "robot-webhook-key",
+                "default_sender_type": "robot",
+            }
+        )
 
         ch.refresh_from_db()
         assert ch.settings["corp_secret"] == SENSITIVE_MASK
         assert ch.settings["wx_secret"] == SENSITIVE_MASK
+        assert ch.settings["default_sender"] == SENSITIVE_MASK
+        assert ch.settings["default_sender_type"] == "robot"
         assert ch.settings["corp_id"] == "corp"
         assert ch.settings["agent_id"] == "1"
+
+        fresh = TenantChannel.objects.get(pk=ch.pk)
+        assert fresh.get_settings()["default_sender"] == "robot-webhook-key"
 
 
 class TestGetSettings:
