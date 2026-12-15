@@ -658,6 +658,8 @@ OTEL_SAMPLER = env.str("OTEL_SAMPLER", default="always_on")
 # ------------------------------------------ 网关同步配置 ------------------------------------------
 
 BK_API_URL_TMPL = env.str("BK_API_URL_TMPL")
+# 全租户应用所属租户 ID（同步网关时写入 X-Bk-Tenant-Id，默认 system）
+BK_APP_TENANT_ID = env.str("BK_APP_TENANT_ID", default="system")
 BK_APIGW_NAME = "bk-cmsi"
 BK_APIGW_DESCRIPTION = f"这是应用 {BK_APP_CODE} 的 API 网关。由网关开发框架自动注册。"
 BK_APIGW_DESCRIPTION_EN = (
