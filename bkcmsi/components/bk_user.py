@@ -24,6 +24,7 @@ from django.conf import settings
 from bkcmsi.common.error_codes import error_codes
 from bkcmsi.common.local import local
 from bkcmsi.components.http import http_get
+from bkcmsi.utils.log_scrubber import sanitize_data, sanitize_headers, sanitize_url
 
 logger = logging.getLogger("component")
 
@@ -65,9 +66,9 @@ def call_bk_user_api(path, func, data, tenant_id: str):
     logger.debug(
         "[request_id=%s] call_bk_user_api: url=%s, headers=%s, data=%s, timeout=%s",
         local.request_id,
-        url,
-        headers,
-        data,
+        sanitize_url(url),
+        sanitize_headers(headers),
+        sanitize_data(data),
         10,
     )
 
