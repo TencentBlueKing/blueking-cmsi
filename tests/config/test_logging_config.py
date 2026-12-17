@@ -42,3 +42,9 @@ def test_send_event_logger_uses_dedicated_file(tmp_path):
     assert config["loggers"]["bkcmsi.biz.sending.observability"]["handlers"] == ["send-event"]
     assert config["loggers"]["bkcmsi.biz.sending.observability"]["level"] == "INFO"
     assert "send-event" not in config["root"]["handlers"]
+
+
+def test_urllib3_logger_capped_at_warning_even_when_debug():
+    config = build_logging_config("DEBUG", True, None, "json")
+
+    assert config["loggers"]["urllib3"]["level"] == "WARNING"

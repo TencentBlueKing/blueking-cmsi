@@ -28,6 +28,7 @@ from bkcmsi.plugins.registry import (
     is_adapter_exists,
     register_adapter,
 )
+from bkcmsi.utils import log_scrubber
 
 
 @pytest.fixture(autouse=True)
@@ -159,6 +160,12 @@ class TestRegisterAdapter:
         """Adapter with empty id raises RuntimeError."""
         with pytest.raises(RuntimeError, match=r"must define id"):
             register_adapter(MockAdapterWithEmptyId)
+
+    def test_register_registers_credential_headers_for_log_scrubbing(self, monkeypatch):
+        monkeypatch.setattr(log_scrubber, "_registered_sensitive_headers", set())
+        register_adapter(MockAdapterWithHeaders)
+
+        assert {"header-auth-token", "header-api-key"} <= log_scrubber._registered_sensitive_headers
 
 
 # --- get_adapter_cls tests ---

@@ -18,6 +18,7 @@ import logging
 from typing import Dict, Type
 
 from bkcmsi.plugins.base import ChannelAdapter
+from bkcmsi.utils.log_scrubber import register_sensitive_headers
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ def register_adapter(adapter_cls: Type[ChannelAdapter]):
 
     logger.info("register adapter: %s", adapter_id)
     _adapter_cls_map[adapter_id] = adapter_cls
+    register_sensitive_headers(adapter_cls.get_credential_headers().values())
 
 
 def get_adapter_cls(adapter_id: str) -> Type[ChannelAdapter]:
