@@ -78,21 +78,22 @@ def _http_request(
 
     headers = _enrich_header(headers)
     request_id = headers.get("X-Request-Id")
+    log_url = sanitize_url(url)
+    log_data = sanitize_data(data)
 
-    if logger.isEnabledFor(logging.DEBUG):
-        logger.debug(
-            "[request_id=%s] _http_request: method=%s, url=%s, headers=%s, data=%s, "
-            "timeout=%s, verify=%s, cert=%s, cookies=%s",
-            request_id,
-            method,
-            sanitize_url(url),
-            sanitize_headers(headers),
-            sanitize_data(data),
-            timeout,
-            verify,
-            cert,
-            sanitize_cookies(cookies),
-        )
+    logger.debug(
+        "[request_id=%s] _http_request: method=%s, url=%s, headers=%s, data=%s, "
+        "timeout=%s, verify=%s, cert=%s, cookies=%s",
+        request_id,
+        method,
+        log_url,
+        sanitize_headers(headers),
+        log_data,
+        timeout,
+        verify,
+        cert,
+        sanitize_cookies(cookies),
+    )
 
     kwargs: dict[str, Any] = {
         "headers": headers,
@@ -114,24 +115,12 @@ def _http_request(
     try:
         resp = request_session.request(method, url, **kwargs)
     except requests.exceptions.RequestException as e:
-        logger.exception(
-            "[request_id=%s] http request error! %s %s, data: %s",
-            request_id,
-            method,
-            sanitize_url(url),
-            sanitize_data(data),
-        )
+        logger.exception("[request_id=%s] http request error! %s %s, data: %s", request_id, method, log_url, log_data)
         return False, {"error": str(e)}
 
     latency = int((time.time() - st) * 1000)
     if latency > SLOW_REQUEST_LATENCY_MS:
-        logger.warning(
-            "[request_id=%s] http slow request! %s %s, latency: %dms",
-            request_id,
-            method,
-            sanitize_url(url),
-            latency,
-        )
+        logger.warning("[request_id=%s] http slow request! %s %s, latency: %dms", request_id, method, log_url, latency)
 
     content = resp.content[:256] if resp.content else ""
     if not 200 <= resp.status_code <= 299:  # noqa: PLR2004
@@ -139,8 +128,8 @@ def _http_request(
             "[request_id=%s] http request fail! %s %s, data: %s, response.status_code: %s, response.body: %s",
             request_id,
             method,
-            sanitize_url(url),
-            str(sanitize_data(data)),
+            log_url,
+            str(log_data),
             resp.status_code,
             content,
         )
@@ -160,7 +149,7 @@ def _http_request(
             "[request_id=%s] http response body not json! %s %s, response.status_code: %s, response.body: %s",
             request_id,
             method,
-            sanitize_url(url),
+            log_url,
             resp.status_code,
             content,
         )
@@ -171,15 +160,14 @@ def _http_request(
             )
         }
 
-    if logger.isEnabledFor(logging.DEBUG):
-        logger.debug(
-            "[request_id=%s] http request success! %s %s, data: %s, response: %s",
-            request_id,
-            method,
-            sanitize_url(url),
-            str(sanitize_data(data)),
-            resp.text,
-        )
+    logger.debug(
+        "[request_id=%s] http request success! %s %s, data: %s, response: %s",
+        request_id,
+        method,
+        log_url,
+        str(log_data),
+        resp.text,
+    )
     return True, resp_data
 
 
