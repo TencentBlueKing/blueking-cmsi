@@ -334,7 +334,7 @@ class TestWeixinMPClient:
     def test_get_token_does_not_log_secret(self, mocker):
         mocker.patch(
             "bkcmsi.plugins.builtin.weixin.http_get",
-            return_value=(True, {"errcode": 0, "access_token": "tok", "expires_in": 7200}),
+            return_value=(True, {"errcode": 0, "access_token": "mp-tok-secret", "expires_in": 7200}),
         )
         logger = mocker.patch("bkcmsi.plugins.builtin.weixin.logger")
         client = WeixinMPClient({"wx_app_id": "app", "wx_secret": "mp-secret"})
@@ -343,6 +343,7 @@ class TestWeixinMPClient:
 
         assert logger.debug.called
         assert "mp-secret" not in str(logger.mock_calls)
+        assert "mp-tok-secret" not in str(logger.mock_calls)
 
     def test_expired_token_is_refreshed_and_retried(self, mocker):
         get_token = mocker.patch.object(

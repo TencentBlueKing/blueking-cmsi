@@ -15,6 +15,7 @@
 # to the current version of the project delivered to anyone in the future.
 
 import json
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -116,3 +117,45 @@ def test_write_methods_send_data_as_json_body(func, method):
     assert ok is True
     assert session.request.call_args.args[0] == method
     assert session.request.call_args.kwargs["json"] == {"a": 1}
+
+
+def test_debug_log_masks_sensitive_fields_without_altering_request(caplog):
+    session = _session(content=b'{"access_token": "resp-secret", "errcode": 0}')
+    headers = {
+        "Authorization": "Bearer secret-jwt",
+        "X-Bkapi-Authorization": json.dumps({"bk_app_code": "bk_cmsi", "bk_app_secret": "app-secret"}),
+    }
+
+    with caplog.at_level(logging.DEBUG, logger="component"):
+        ok, resp_data = http_post(
+            "https://example.com/send",
+            data={"corpid": "ww1", "corpsecret": "body-secret"},
+            headers=headers,
+            cookies={"bk_token": "cookie-secret"},
+            request_session=session,
+        )
+
+    assert ok is True
+    assert resp_data["access_token"] == "resp-secret"
+    sent = session.request.call_args
+    assert sent.kwargs["headers"]["Authorization"] == "Bearer secret-jwt"
+    assert sent.kwargs["cookies"] == {"bk_token": "cookie-secret"}
+    assert sent.kwargs["json"]["corpsecret"] == "body-secret"
+
+    for secret in ("secret-jwt", "app-secret", "body-secret", "cookie-secret", "resp-secret"):
+        assert secret not in caplog.text
+    assert "Bea***jwt" in caplog.text
+    assert "ww1" in caplog.text
+
+
+def test_error_log_masks_sensitive_data(caplog):
+    with caplog.at_level(logging.ERROR, logger="component"):
+        ok, _ = http_get(
+            "https://example.com/token",
+            {"appid": "wx1", "secret": "body-secret"},
+            request_session=_session(status_code=502, content=b"boom"),
+        )
+
+    assert ok is False
+    assert "body-secret" not in caplog.text
+    assert "wx1" in caplog.text

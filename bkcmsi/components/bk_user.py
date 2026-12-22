@@ -62,14 +62,7 @@ def call_bk_user_api(path, func, data, tenant_id: str):
         "X-Bk-Tenant-Id": tenant_id,
     }
     url = f"{settings.BK_USER_API_URL}/prod/{path}"
-    logger.debug(
-        "[request_id=%s] call_bk_user_api: url=%s, headers=%s, data=%s, timeout=%s",
-        local.request_id,
-        url,
-        headers,
-        data,
-        10,
-    )
+    logger.debug("[request_id=%s] call_bk_user_api: path=%s, tenant_id=%s", local.request_id, path, tenant_id)
 
     ok, resp_json = func(url, headers=headers, data=data, timeout=10)
     if not ok:

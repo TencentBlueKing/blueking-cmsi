@@ -15,23 +15,17 @@
 # to the current version of the project delivered to anyone in the future.
 
 import hashlib
-import json
-import logging
 import random
 import time
 from collections import defaultdict
 
 from django.utils.encoding import force_bytes
 
-from bkcmsi.common.local import local
 from bkcmsi.components.http import http_post
 from bkcmsi.plugins.models import Address
-from bkcmsi.utils.log import get_logger_func
 
 from .base import BuiltinBaseChannelHandler
 from .exceptions import BuiltinConfigError, BuiltinQCloudApiError
-
-logger = logging.getLogger("component")
 
 
 class BuiltinSMSChannelHandler(BuiltinBaseChannelHandler):
@@ -88,21 +82,7 @@ class BuiltinSMSChannelHandler(BuiltinBaseChannelHandler):
             }
 
             url = "https://yun.tim.qq.com/v5/tlssmssvr/sendmultisms2?sdkappid=%s&random=%s" % (qcloud_app_id, rnd)
-            logger.debug(
-                "[request_id=%s] call SMSHandler handle, url=%s, data=%s",
-                local.request_id,
-                url,
-                json.dumps(params),
-            )
             ok, resp_json = http_post(url, data=params, timeout=30)
-
-            get_logger_func(ok, logger)(
-                "[request_id=%s] call SMSHandler handle, url=%s, ok=%s, response=%s",
-                local.request_id,
-                url,
-                ok,
-                resp_json,
-            )
 
             if not ok or resp_json.get("result") != 0:
                 errmsg = resp_json.get("errmsg", "QCloud SMS API request failed")

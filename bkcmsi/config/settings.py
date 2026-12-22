@@ -26,6 +26,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/3.2/ref/settings/
 """
 
+import logging
 import ssl
 from functools import cached_property
 from pathlib import Path
@@ -309,6 +310,9 @@ LOGGING_ALWAYS_CONSOLE = env.bool("LOGGING_ALWAYS_CONSOLE", default=False)
 if LOGGING_ALWAYS_CONSOLE:
     logging_to_console = True
 
+# 额外需要脱敏的敏感 Header / 字段名（环境变量以逗号分隔）
+LOG_SENSITIVE_KEYS = env.list("LOG_SENSITIVE_KEYS", default=[])
+
 
 def build_logging_config(
     log_level: str, to_console: bool, file_directory: Optional[Path], file_format: str, console_format: str = "text"
@@ -380,6 +384,9 @@ def build_logging_config(
         )
         send_event_handlers.append("send-event")
 
+    resolved_level = logging.getLevelNamesMapping().get(log_level.upper(), logging.INFO)
+    urllib3_level = logging.getLevelName(max(logging.WARNING, resolved_level))
+
     return {
         "version": 1,
         "disable_existing_loggers": False,
@@ -411,6 +418,8 @@ def build_logging_config(
             "django": {"handlers": ["null"], "level": "INFO", "propagate": True},
             "django.server": {"handlers": logger_handlers_map["root"], "level": log_level, "propagate": False},
             "django.request": {"handlers": logger_handlers_map["root"], "level": log_level, "propagate": False},
+            # urllib3 DEBUG 日志会输出完整请求路径与查询串，可能泄露 URL 中的 token/secret
+            "urllib3": {"handlers": [], "level": urllib3_level, "propagate": True},
             # 除 root 外的其他指定 Logger
             **{
                 logger_name: {"handlers": handlers, "level": log_level, "propagate": False}
