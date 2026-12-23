@@ -29,7 +29,6 @@ from bkcmsi.apps.weixin.models import WeixinMpAccessToken
 from bkcmsi.common.local import local
 from bkcmsi.components.http import http_get, http_post
 from bkcmsi.plugins.models import Address
-from bkcmsi.utils.log import get_logger_func
 
 from .base import BuiltinBaseChannelHandler
 from .exceptions import BuiltinConfigError, BuiltinWeixinApiError
@@ -96,13 +95,6 @@ class WeixinQYClient(WeixinClient):
             corp_id,
         )
         ok, resp_json = http_get("https://qyapi.weixin.qq.com/cgi-bin/gettoken", data=kwargs, timeout=30)
-
-        get_logger_func(ok, logger)(
-            "[request_id=%s] call WeixinQYClient https://qyapi.weixin.qq.com/cgi-bin/gettoken, ok=%s, response=%s",
-            local.request_id,
-            ok,
-            resp_json,
-        )
         if not ok:
             raise BuiltinWeixinApiError(resp_json.get("error", "call WeixinQYClient /cgi-bin/gettoken fail"))
 
@@ -132,23 +124,10 @@ class WeixinQYClient(WeixinClient):
                 "content": content,
             },
         }
-        logger.debug(
-            "[request_id=%s] call WeixinQYClient https://qyapi.weixin.qq.com/cgi-bin/message/send, data=%s",
-            local.request_id,
-            params,
-        )
-
         ok, resp_json = http_post(
             url=f"https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token={access_token}",
             data=params,
             timeout=30,
-        )
-
-        get_logger_func(ok, logger)(
-            "[request_id=%s] call WeixinQYClient https://qyapi.weixin.qq.com/cgi-bin/message/send, ok=%s, response=%s",
-            local.request_id,
-            ok,
-            resp_json,
         )
         if not ok:
             raise BuiltinWeixinApiError(resp_json.get("error", "call WeixinQYClient /cgi-bin/message/send fail"))
@@ -173,13 +152,6 @@ class WeixinMPClient(WeixinClient):
             wx_app_id,
         )
         ok, resp_json = http_get("https://api.weixin.qq.com/cgi-bin/token", data=params, timeout=30)
-
-        get_logger_func(ok, logger)(
-            "[request_id=%s] call WeixinMPClient https://api.weixin.qq.com/cgi-bin/token, ok=%s, response=%s",
-            local.request_id,
-            ok,
-            resp_json,
-        )
         if not ok:
             raise BuiltinWeixinApiError(resp_json.get("error", "call WeixinMPClient /cgi-bin/token fail"))
 
@@ -235,30 +207,18 @@ class WeixinMPClient(WeixinClient):
                 wx_mp_access_token.save()
 
         logger.debug(
-            "[request_id=%s] call WeixinMPClient get_token, "
-            "from database or weixin(and save to db) wx_mp_access_token=%s",
+            "[request_id=%s] call WeixinMPClient get_token, wx_app_id=%s, expires_in=%s",
             local.request_id,
-            wx_mp_access_token.get_info(),
+            wx_mp_access_token.wx_app_id,
+            wx_mp_access_token.expires_in(),
         )
         return wx_mp_access_token.get_info()
 
     def _send_msg(self, access_token: str, common_params: dict) -> Tuple[bool, str, int]:
-        logger.debug(
-            "[request_id=%s] call WeixinMPClient _send_msg, access_token=%s, common_params=%s",
-            local.request_id,
-            access_token,
-            common_params,
-        )
         ok, resp_json = http_post(
             url=f"https://api.weixin.qq.com/cgi-bin/message/template/send?access_token={access_token}",
             data=common_params,
             timeout=30,
-        )
-        get_logger_func(ok, logger)(
-            "[request_id=%s] call WeixinMPClient _send_msg, ok=%s, response=%s",
-            local.request_id,
-            ok,
-            resp_json,
         )
         if not ok:
             return False, resp_json.get("error", "call WeixinMPClient /cgi-bin/message/template/send fail"), -1

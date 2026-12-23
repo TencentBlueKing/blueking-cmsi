@@ -42,3 +42,10 @@ def test_send_event_logger_uses_dedicated_file(tmp_path):
     assert config["loggers"]["bkcmsi.biz.sending.observability"]["handlers"] == ["send-event"]
     assert config["loggers"]["bkcmsi.biz.sending.observability"]["level"] == "INFO"
     assert "send-event" not in config["root"]["handlers"]
+
+
+@pytest.mark.parametrize(("log_level", "expected"), [("DEBUG", "WARNING"), ("INFO", "WARNING"), ("ERROR", "ERROR")])
+def test_urllib3_logger_level_respects_stricter_root_level(log_level, expected):
+    config = build_logging_config(log_level, True, None, "json")
+
+    assert config["loggers"]["urllib3"]["level"] == expected

@@ -23,6 +23,7 @@ import requests
 from django.conf import settings
 
 from bkcmsi.common.local import local
+from bkcmsi.utils.log_scrubber import sanitize_data, sanitize_headers
 
 logger = logging.getLogger("component")
 
@@ -77,19 +78,19 @@ def _http_request(
 
     headers = _enrich_header(headers)
     request_id = headers.get("X-Request-Id")
+    sanitized_headers = sanitize_headers(headers)
+    sanitized_data = sanitize_data(data)
 
     logger.debug(
-        "[request_id=%s] _http_request: method=%s, url=%s, headers=%s, data=%s, "
-        "timeout=%s, verify=%s, cert=%s, cookies=%s",
+        "[request_id=%s] _http_request: method=%s, url=%s, headers=%s, data=%s, timeout=%s, verify=%s, cert=%s",
         request_id,
         method,
         url,
-        headers,
-        data,
+        sanitized_headers,
+        sanitized_data,
         timeout,
         verify,
         cert,
-        cookies,
     )
 
     kwargs: dict[str, Any] = {
@@ -112,7 +113,9 @@ def _http_request(
     try:
         resp = request_session.request(method, url, **kwargs)
     except requests.exceptions.RequestException as e:
-        logger.exception("[request_id=%s] http request error! %s %s, data: %s", request_id, method, url, data)
+        logger.exception(
+            "[request_id=%s] http request error! %s %s, data: %s", request_id, method, url, sanitized_data
+        )
         return False, {"error": str(e)}
 
     latency = int((time.time() - st) * 1000)
@@ -126,7 +129,7 @@ def _http_request(
             request_id,
             method,
             url,
-            str(data),
+            sanitized_data,
             resp.status_code,
             content,
         )
@@ -162,8 +165,8 @@ def _http_request(
         request_id,
         method,
         url,
-        str(data),
-        resp.text,
+        sanitized_data,
+        sanitize_data(resp_data),
     )
     return True, resp_data
 

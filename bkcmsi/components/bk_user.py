@@ -15,17 +15,13 @@
 # to the current version of the project delivered to anyone in the future.
 
 import json
-import logging
 from dataclasses import dataclass
 
 from cachetools import TTLCache, cached
 from django.conf import settings
 
 from bkcmsi.common.error_codes import error_codes
-from bkcmsi.common.local import local
 from bkcmsi.components.http import http_get
-
-logger = logging.getLogger("component")
 
 
 @dataclass(frozen=True)
@@ -62,14 +58,6 @@ def call_bk_user_api(path, func, data, tenant_id: str):
         "X-Bk-Tenant-Id": tenant_id,
     }
     url = f"{settings.BK_USER_API_URL}/prod/{path}"
-    logger.debug(
-        "[request_id=%s] call_bk_user_api: url=%s, headers=%s, data=%s, timeout=%s",
-        local.request_id,
-        url,
-        headers,
-        data,
-        10,
-    )
 
     ok, resp_json = func(url, headers=headers, data=data, timeout=10)
     if not ok:
