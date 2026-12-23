@@ -4,9 +4,15 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "src/bk-cmsi/**"
+      - ".github/workflows/ci.yml"
   pull_request:
     branches:
       - main
+    paths:
+      - "src/bk-cmsi/**"
+      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read
@@ -20,6 +26,9 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/bk-cmsi
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,7 +37,7 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: "uv.lock"
+          cache-dependency-glob: "src/bk-cmsi/uv.lock"
 
       - name: Set up Python 3.14
         run: uv python install 3.14
@@ -55,6 +64,9 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/bk-cmsi
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,7 +75,7 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: "uv.lock"
+          cache-dependency-glob: "src/bk-cmsi/uv.lock"
 
       - name: Set up Python 3.14
         run: uv python install 3.14

@@ -1,27 +1,36 @@
 repos:
-  - repo: https://github.com/astral-sh/uv-pre-commit
-    # uv version.
-    rev: 0.13.13
-    hooks:
-      - id: uv-lock
-      - id: uv-export
-        args: [--no-dev, --no-editable, --no-hashes]
   - repo: local
     hooks:
+      - id: uv-lock-check
+        name: uv-lock-check
+        language: system
+        entry: bash -c 'cd src/bk-cmsi && uv lock --check'
+        files: ^src/bk-cmsi/(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
       # 总是使用 --force-exclude 来让 ruff 配置文件中的 exclude 生效
       - id: ruff-check-fix
         name: ruff-check-fix
         language: system
         types: [python]
+        files: ^src/bk-cmsi/
         # 修复包导入顺序问题，类似 isort 工具
-        entry: uv run ruff check --force-exclude --select I --fix
+        entry: bash -c 'cd src/bk-cmsi && uv run --locked ruff check --force-exclude --select I --fix "${@#src/bk-cmsi/}"' --
       - id: ruff-format
         name: ruff-format
         language: system
         types: [python]
-        entry: uv run ruff format --force-exclude
+        files: ^src/bk-cmsi/
+        entry: bash -c 'cd src/bk-cmsi && uv run --locked ruff format --force-exclude "${@#src/bk-cmsi/}"' --
       - id: ruff-check
         name: ruff-check
         language: system
         types: [python]
-        entry: uv run ruff check --force-exclude
+        files: ^src/bk-cmsi/
+        entry: bash -c 'cd src/bk-cmsi && uv run --locked ruff check --force-exclude "${@#src/bk-cmsi/}"' --
+      - id: lint-imports
+        name: lint-imports
+        language: system
+        types: [python]
+        files: ^src/bk-cmsi/
+        pass_filenames: false
+        entry: bash -c 'cd src/bk-cmsi && uv run --locked lint-imports'

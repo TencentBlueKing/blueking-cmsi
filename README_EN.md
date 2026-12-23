@@ -25,8 +25,8 @@ Designed with multi-tenancy in mind, it allows each tenant to manage its own not
 - [Local Development Guide (Chinese)](docs/develop_guide.md)
 - [Channel, Routing & Operations Guide (Chinese)](docs/usage.md)
 - [Custom Channel Webhook Protocol (Chinese)](docs/custom_channel_protocol.md)
-- [Adapter Plugin Development Guide (Chinese)](bkcmsi/plugins/README.md)
-- [API Reference](support-files/bk-cmsi-apigateway/apidocs/)
+- [Adapter Plugin Development Guide (Chinese)](src/bk-cmsi/bkcmsi/plugins/README.md)
+- [API Reference](src/bk-cmsi/support-files/bk-cmsi-apigateway/apidocs/)
 
 ## Support
 
