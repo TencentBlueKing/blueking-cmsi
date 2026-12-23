@@ -25,8 +25,8 @@
 - [本地开发指引](docs/develop_guide.md)
 - [渠道、路由与运维配置指南](docs/usage.md)
 - [自定义消息渠道接口协议](docs/custom_channel_protocol.md)
-- [适配器插件开发指南](bkcmsi/plugins/README.md)
-- [API 接口文档](support-files/bk-cmsi-apigateway/apidocs/)
+- [适配器插件开发指南](src/bk-cmsi/bkcmsi/plugins/README.md)
+- [API 接口文档](src/bk-cmsi/support-files/bk-cmsi-apigateway/apidocs/)
 
 ## 支持
 

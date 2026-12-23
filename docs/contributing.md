@@ -9,10 +9,11 @@
 ## 开发环境与规范
 
 1. 请参照 [本地开发指引](develop_guide.md) 使用 `uv` 初始化 Python 3.14 环境并启用 `pre-commit`。
-2. 代码分层约束遵循 `(api | home) → biz → plugins → (components | apps | monitoring) → common → utils` 单向依赖原则（具体边界与例外以 `pyproject.toml` 中的 `import-linter` 契约为准）。
-3. 提交前请确保所有检查与测试通过：
+2. 代码分层约束遵循 `(api | home) → biz → plugins → (components | apps | monitoring) → common → utils` 单向依赖原则（具体边界与例外以 `src/bk-cmsi/pyproject.toml` 中的 `import-linter` 契约为准）。
+3. 提交前请确保所有检查与测试通过（在 `src/bk-cmsi/` 目录下执行）：
 
 ```bash
+cd src/bk-cmsi
 uv run ruff check bkcmsi tests
 uv run ruff format --check bkcmsi tests
 uv run lint-imports
@@ -43,5 +44,5 @@ uv run pytest
 
 1. Fork 本仓库并从最新主干分支创建特性/修复分支（如 `feat/xxx` 或 `fix/xxx`）。
 2. 编写清晰、简洁的代码，并为新增功能或缺陷修复补充对应的 `pytest` 单元测试。
-3. 如涉及对外接口、配置项或插件协议变更，请同步更新 `docs/`、`bkcmsi/plugins/README.md` 或 `support-files/bk-cmsi-apigateway/apidocs/`。
+3. 如涉及对外接口、配置项或插件协议变更，请同步更新 `docs/`、`src/bk-cmsi/bkcmsi/plugins/README.md` 或 `src/bk-cmsi/support-files/bk-cmsi-apigateway/apidocs/`。
 4. 发起 Pull Request，简要说明背景、改动点与验证结果，等待审查合并。
