@@ -79,6 +79,42 @@ uv run python manage.py list_channels --tenant default
 uv run python manage.py list_channels --tenant default --channel_type mail
 ```
 
+### 2.3 从 ESB 迁移渠道配置（`migrate_channels_from_esb`）
+
+升级存量环境时，可只读拉取 `bk-apigateway` ESB 数据库（`esb_channel` 表）中的 `mail` / `sms` / `voice` / `weixin` 渠道配置，跳过空壳配置后写入 `bk-cmsi` 并自动加密敏感凭据：
+
+```bash
+# 1. 先 dry-run 预览（敏感字段自动脱敏，不写库；密码支持 --esb-password 或 ESB_MYSQL_PASSWORD 环境变量）
+ESB_MYSQL_PASSWORD='<password>' uv run python manage.py migrate_channels_from_esb \
+  --esb-host <host> --esb-port 3306 --esb-user <user> --esb-db bk_esb --dry-run
+
+# 2. 确认无误后正式写入（默认写入 default 租户）
+ESB_MYSQL_PASSWORD='<password>' uv run python manage.py migrate_channels_from_esb \
+  --esb-host <host> --esb-port 3306 --esb-user <user> --esb-db bk_esb
+
+# 若在容器内与 bk-cmsi 共用同一 MySQL 实例，可直接传入容器现有环境变量
+ESB_MYSQL_PASSWORD="$MYSQL_PASSWORD" python manage.py migrate_channels_from_esb \
+  --esb-host "$MYSQL_HOST" --esb-port "$MYSQL_PORT" --esb-user "$MYSQL_USER" --esb-db bk_esb --dry-run
+```
+
+注意事项：
+- 该命令对 ESB 数据库仅执行只读 `SELECT`，不会修改 ESB 原配置。
+- 若目标租户的待迁移渠道**已非默认配置**（包括曾被手工修改、仅修改了启用状态、仅配置了 bk-cmsi 独有字段，或已执行过一次迁移），命令默认直接报错并整批拒绝写入；确认需要覆盖时请显式添加 `--overwrite`（覆盖前建议同时备份 `channel_tenantchannel` 与 `channel_tenantchannelsensitiveinfo` 两张表）。因此**迁移成功后再次执行同一命令，也需要添加 `--overwrite`**。
+- `--overwrite` 的语义：
+  - **ESB 管理的字段以 ESB 为准，包括空值覆盖**：如 ESB 中 `wx_token` 为空，覆盖后 bk-cmsi 中原有的 `wx_token` 凭据会被清除；启用状态（`is_active`）与自定义渠道 URL（`dest_url`）同样以 ESB 为准。
+  - **bk-cmsi 独有的字段保留原有配置**：如 `weixin` 渠道的 `default_sender` / `default_sender_type`。
+- dry-run 会为每个渠道输出 `action`，正式执行前请逐项确认：
+
+  | action | 含义 |
+  |---|---|
+  | `create` | 目标租户尚无该渠道，将新建 |
+  | `update` | 目标渠道仍为默认配置，将直接写入 |
+  | `conflict` | 目标渠道已非默认配置，未加 `--overwrite` 时正式执行会整批拒绝 |
+  | `overwrite` | 目标渠道已非默认配置，已加 `--overwrite`，将按上述语义覆盖 |
+
+- 若同一渠道在不同 `board` 下存在多条有效配置，可通过 `--board <board>` 过滤；若在同一个 `board` 下重复，命令会直接报错，请先在 ESB 中清理重复配置。
+- 以下情况命令会报错并拒绝迁移，请先修正 ESB 配置：`config` 不是合法 JSON、`smtp_port` 非整数或不在 `1~65535` 范围内、敏感字段的值恰好等于掩码 `*******`。
+
 ---
 
 ## 3. 配置发送路由（`configure_route`）
