@@ -67,7 +67,8 @@ def _parse_smtp_port(raw: Any, path: str) -> int:
     if raw in (None, ""):
         return 25
     try:
-        port = int(raw)
+        # 先转成 str 再转 int，拒绝 25.5、true 这类会被 int() 静默截断的 JSON 值
+        port = int(str(raw))
     except (TypeError, ValueError) as exc:
         raise CommandError(f"Invalid smtp_port in esb_channel.config for '{path}': {raw!r}") from exc
     if not 1 <= port <= 65535:
@@ -101,7 +102,8 @@ def _convert(channel_type: str, conf: dict[str, Any], path: str) -> tuple[str, d
         }
     else:
         channel_settings = {
-            "wx_type": str(conf.get("wx_type") or ""),
+            # ESB 运行时空值回退到 toolkit/configs.py 的默认值 qy，迁移其实际生效值
+            "wx_type": str(conf.get("wx_type") or "qy"),
             "wx_app_id": str(conf.get("wx_app_id") or ""),
             "wx_secret": str(conf.get("wx_secret") or ""),
             "wx_token": str(conf.get("wx_token") or ""),
@@ -109,7 +111,6 @@ def _convert(channel_type: str, conf: dict[str, Any], path: str) -> tuple[str, d
             "corp_id": str(conf.get("wx_qy_corpid") or ""),
             "corp_secret": str(conf.get("wx_qy_corpsecret") or ""),
             "agent_id": str(conf.get("wx_qy_agentid") or ""),
-            "to_user": str(conf.get("to_user") or ""),
         }
 
     return custom_url, channel_settings
@@ -142,13 +143,17 @@ class Command(BaseCommand):
     help = "Migrate CMSI channel configurations from bk-apigateway ESB (esb_channel) to bk-cmsi."
 
     def add_arguments(self, parser):
-        parser.add_argument("--esb-host", required=True, help="ESB MySQL host")
-        parser.add_argument("--esb-port", type=int, required=True, help="ESB MySQL port")
-        parser.add_argument("--esb-user", required=True, help="ESB MySQL user")
-        parser.add_argument("--esb-password", default=None, help="ESB MySQL password (or set ESB_MYSQL_PASSWORD)")
-        parser.add_argument("--esb-db", required=True, help="ESB MySQL database name, e.g. bk_esb")
+        parser.add_argument("--esb-db-host", required=True, help="ESB MySQL host")
+        parser.add_argument("--esb-db-port", type=int, required=True, help="ESB MySQL port")
+        parser.add_argument("--esb-db-user", required=True, help="ESB MySQL user")
+        parser.add_argument("--esb-db-password", default=None, help="ESB MySQL password (or set ESB_DB_PASSWORD)")
+        parser.add_argument("--esb-db-name", required=True, help="ESB MySQL database name, e.g. bk_esb")
         parser.add_argument("--board", default="", help="Filter esb_channel.board")
-        parser.add_argument("--tenant", default="default", help="Target tenant ID (default: default)")
+        parser.add_argument(
+            "--tenant",
+            required=True,
+            help="Target tenant ID. In multi-tenant mode, 'default' is the fallback channel config for all tenants",
+        )
         parser.add_argument("--overwrite", action="store_true", help="Overwrite existing non-empty channel configs")
         parser.add_argument("--dry-run", action="store_true", help="Print masked migration plan without writing to DB")
 
@@ -158,17 +163,17 @@ class Command(BaseCommand):
             raise CommandError("--tenant cannot be empty")
 
         esb_password = (
-            options["esb_password"] if options["esb_password"] is not None else os.environ.get("ESB_MYSQL_PASSWORD")
+            options["esb_db_password"] if options["esb_db_password"] is not None else os.environ.get("ESB_DB_PASSWORD")
         )
         if esb_password is None:
-            raise CommandError("--esb-password or ESB_MYSQL_PASSWORD is required")
+            raise CommandError("--esb-db-password or ESB_DB_PASSWORD is required")
 
         connect_kwargs = {
-            "host": options["esb_host"],
-            "port": options["esb_port"],
-            "user": options["esb_user"],
+            "host": options["esb_db_host"],
+            "port": options["esb_db_port"],
+            "user": options["esb_db_user"],
             "password": esb_password,
-            "database": options["esb_db"],
+            "database": options["esb_db_name"],
             "charset": "utf8mb4",
             "cursorclass": pymysql.cursors.DictCursor,
         }
@@ -290,16 +295,16 @@ class Command(BaseCommand):
             if not channel_type:
                 continue
             custom_url, channel_settings = _convert(channel_type, _parse_conf(row["config"], path), path)
-            if not _has_esb_config(channel_type, custom_url, channel_settings):
-                self.stdout.write(f"[SKIPPED] channel={channel_type} path={path} (empty config)")
-                continue
-
             for key in get_channel_settings_cls(channel_type).sensitive_fields:
                 if channel_settings.get(key) == SENSITIVE_MASK:
                     raise CommandError(
                         f"Sensitive field '{key}' in esb_channel.config for '{path}' equals the mask placeholder "
                         f"'{SENSITIVE_MASK}' and cannot be migrated; please fix it in ESB first"
                     )
+
+            if not _has_esb_config(channel_type, custom_url, channel_settings):
+                self.stdout.write(f"[SKIPPED] channel={channel_type} path={path} (empty config)")
+                continue
 
             if channel_type in matched:
                 prev = matched[channel_type]

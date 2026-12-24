@@ -29,11 +29,11 @@ from bkcmsi.apps.channel.models import TenantChannel, TenantChannelSensitiveInfo
 pytestmark = pytest.mark.django_db
 
 BASE_ESB_ARGS = {
-    "esb_host": "127.0.0.1",
-    "esb_port": 3306,
-    "esb_user": "root",
-    "esb_password": "pwd",
-    "esb_db": "bk_esb",
+    "esb_db_host": "127.0.0.1",
+    "esb_db_port": 3306,
+    "esb_db_user": "root",
+    "esb_db_password": "pwd",
+    "esb_db_name": "bk_esb",
 }
 
 
@@ -99,7 +99,7 @@ class TestMigrateChannelsFromEsbCommand:
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
         stdout = io.StringIO()
-        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, board="default", stdout=stdout)
+        call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, board="default", stdout=stdout)
 
         sql_executed, sql_params = cur.execute.call_args.args
         assert "board" in sql_executed.split("FROM")[0]
@@ -149,13 +149,15 @@ class TestMigrateChannelsFromEsbCommand:
         assert voice_ch.get_settings()["qcloud_app_key"] == "voice-secret"
 
     def test_reads_password_from_env_var(self, mocker, monkeypatch):
-        monkeypatch.setenv("ESB_MYSQL_PASSWORD", "env-secret")
+        monkeypatch.setenv("ESB_DB_PASSWORD", "env-secret")
         rows = [{"path": "/cmsi/send_mail/", "is_active": 1, "config": json.dumps({"smtp_host": "smtp.local"})}]
         conn, _ = _make_fake_conn(rows)
         mock_connect = mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
-        args_without_password = {k: v for k, v in BASE_ESB_ARGS.items() if k != "esb_password"}
-        call_command("migrate_channels_from_esb", **args_without_password, dry_run=True, stdout=io.StringIO())
+        args_without_password = {k: v for k, v in BASE_ESB_ARGS.items() if k != "esb_db_password"}
+        call_command(
+            "migrate_channels_from_esb", tenant="default", **args_without_password, dry_run=True, stdout=io.StringIO()
+        )
 
         assert mock_connect.call_args.kwargs["password"] == "env-secret"
 
@@ -179,7 +181,7 @@ class TestMigrateChannelsFromEsbCommand:
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
         with pytest.raises(CommandError, match="mail"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS)
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS)
 
         # 整批未写入：mail 保持原值，同批无冲突的 sms 也没被写入
         mail_ch.refresh_from_db()
@@ -212,7 +214,7 @@ class TestMigrateChannelsFromEsbCommand:
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
         with pytest.raises(CommandError, match="mail, weixin"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS)
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS)
 
         # 未被覆盖
         wx_ch.refresh_from_db()
@@ -234,7 +236,7 @@ class TestMigrateChannelsFromEsbCommand:
         conn, _ = _make_fake_conn(rows)
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
-        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, overwrite=True)
+        call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, overwrite=True)
 
         mail_ch.refresh_from_db()
         assert mail_ch.settings["smtp_pwd"] == SENSITIVE_MASK
@@ -253,7 +255,7 @@ class TestMigrateChannelsFromEsbCommand:
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
         stdout = io.StringIO()
-        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, dry_run=True, stdout=stdout)
+        call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, dry_run=True, stdout=stdout)
 
         payload = json.loads(stdout.getvalue())
         assert payload["action"] == "update"
@@ -263,10 +265,13 @@ class TestMigrateChannelsFromEsbCommand:
         assert TenantChannel.objects.get(tenant_id="default", channel_type__type="mail").settings["smtp_host"] == ""
 
     def test_error_cases(self, mocker, monkeypatch):
-        monkeypatch.delenv("ESB_MYSQL_PASSWORD", raising=False)
-        args_without_password = {k: v for k, v in BASE_ESB_ARGS.items() if k != "esb_password"}
-        with pytest.raises(CommandError, match="ESB_MYSQL_PASSWORD"):
-            call_command("migrate_channels_from_esb", **args_without_password)
+        monkeypatch.delenv("ESB_DB_PASSWORD", raising=False)
+        args_without_password = {k: v for k, v in BASE_ESB_ARGS.items() if k != "esb_db_password"}
+        with pytest.raises(CommandError, match="ESB_DB_PASSWORD"):
+            call_command("migrate_channels_from_esb", tenant="default", **args_without_password)
+
+        with pytest.raises(CommandError, match="--tenant"):
+            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS)
 
         with pytest.raises(CommandError, match="tenant"):
             call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, tenant="")
@@ -279,18 +284,18 @@ class TestMigrateChannelsFromEsbCommand:
         conn, _ = _make_fake_conn(dup_rows)
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
         with pytest.raises(CommandError, match=r"board 'b1'.*board 'b2'.*filter with --board"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS)
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS)
 
         # 非法 JSON 报错包含 path
         conn, _ = _make_fake_conn([{"path": "/cmsi/send_mail/", "is_active": 1, "config": "{bad-json"}])
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
         with pytest.raises(CommandError, match="/cmsi/send_mail/"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS)
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS)
 
         # MySQL 连接失败
         mocker.patch.object(cmd_mod.pymysql, "connect", side_effect=pymysql.OperationalError(2003, "refused"))
         with pytest.raises(CommandError, match="ESB database error"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS)
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS)
 
 
 class TestOverwriteMergeSemantics:
@@ -304,7 +309,9 @@ class TestOverwriteMergeSemantics:
         conn, _ = _make_fake_conn(rows)
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
-        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, overwrite=True, stdout=io.StringIO())
+        call_command(
+            "migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, overwrite=True, stdout=io.StringIO()
+        )
 
         wx_ch.refresh_from_db()
         got = wx_ch.get_settings()
@@ -327,7 +334,9 @@ class TestOverwriteMergeSemantics:
         conn, _ = _make_fake_conn(rows)
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
-        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, overwrite=True, stdout=io.StringIO())
+        call_command(
+            "migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, overwrite=True, stdout=io.StringIO()
+        )
 
         wx_ch.refresh_from_db()
         assert wx_ch.settings["default_sender"] == SENSITIVE_MASK
@@ -342,19 +351,21 @@ class TestOverwriteMergeSemantics:
         conn, _ = _make_fake_conn(rows)
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
-        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, stdout=io.StringIO())
+        call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, stdout=io.StringIO())
 
         # 迁移成功后目标已非默认配置，按保守策略再次执行需要 --overwrite
         with pytest.raises(CommandError, match="--overwrite"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, stdout=io.StringIO())
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, stdout=io.StringIO())
 
-        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, overwrite=True, stdout=io.StringIO())
+        call_command(
+            "migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, overwrite=True, stdout=io.StringIO()
+        )
         mail_ch = TenantChannel.objects.get(tenant_id="default", channel_type__type="mail")
         assert mail_ch.get_settings()["smtp_host"] == "smtp.local"
 
 
 class TestValidationAndOutput:
-    @pytest.mark.parametrize("port", ["abc", 0, 70000])
+    @pytest.mark.parametrize("port", ["abc", 0, 70000, 25.5, True])
     def test_invalid_smtp_port(self, mocker, port):
         rows = [
             {
@@ -367,7 +378,9 @@ class TestValidationAndOutput:
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
         with pytest.raises(CommandError, match=r"smtp_port.*/cmsi/send_mail/"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, dry_run=True, stdout=io.StringIO())
+            call_command(
+                "migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, dry_run=True, stdout=io.StringIO()
+            )
 
     def test_sensitive_value_equal_to_mask_is_rejected(self, mocker):
         rows = [
@@ -381,7 +394,31 @@ class TestValidationAndOutput:
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
         with pytest.raises(CommandError, match=r"smtp_pwd.*mask placeholder"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, dry_run=True, stdout=io.StringIO())
+            call_command(
+                "migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, dry_run=True, stdout=io.StringIO()
+            )
+
+    def test_masked_sensitive_value_rejects_batch_even_if_record_looks_empty(self, mocker):
+        # wx_token 不参与有效配置判断：掩码检查需先于空配置跳过，整批拒绝
+        rows = [
+            {"path": "/cmsi/send_weixin/", "is_active": 1, "config": json.dumps({"wx_token": SENSITIVE_MASK})},
+            {"path": "/cmsi/send_mail/", "is_active": 1, "config": json.dumps({"smtp_host": "smtp.local"})},
+        ]
+        conn, _ = _make_fake_conn(rows)
+        mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
+
+        with pytest.raises(CommandError, match=r"wx_token.*mask placeholder"):
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, stdout=io.StringIO())
+        assert TenantChannel.objects.get(tenant_id="default", channel_type__type="mail").settings["smtp_host"] == ""
+
+    def test_empty_wx_type_uses_esb_runtime_default(self, mocker):
+        rows = [{"path": "/cmsi/send_weixin/", "is_active": 1, "config": json.dumps({"wx_qy_corpid": "corp-1"})}]
+        conn, _ = _make_fake_conn(rows)
+        mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
+
+        call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, tenant="acme", stdout=io.StringIO())
+
+        assert TenantChannel.objects.get(tenant_id="acme", channel_type__type="weixin").settings["wx_type"] == "qy"
 
     def test_duplicate_in_same_board_does_not_suggest_board_filter(self, mocker):
         rows = [
@@ -397,7 +434,7 @@ class TestValidationAndOutput:
         mocker.patch.object(cmd_mod.pymysql, "connect", return_value=conn)
 
         with pytest.raises(CommandError) as exc_info:
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, stdout=io.StringIO())
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, stdout=io.StringIO())
         assert "same board 'default'" in str(exc_info.value)
         assert "--board" not in str(exc_info.value)
 
@@ -416,6 +453,7 @@ class TestValidationAndOutput:
         stdout, stderr = io.StringIO(), io.StringIO()
         call_command(
             "migrate_channels_from_esb",
+            tenant="default",
             **BASE_ESB_ARGS,
             dry_run=True,
             overwrite=overwrite,
@@ -460,7 +498,7 @@ class TestValidationAndOutput:
 
         stdout = io.StringIO()
         with pytest.raises(RuntimeError, match="boom"):
-            call_command("migrate_channels_from_esb", **BASE_ESB_ARGS, stdout=stdout)
+            call_command("migrate_channels_from_esb", tenant="default", **BASE_ESB_ARGS, stdout=stdout)
 
         assert "[CREATED]" not in stdout.getvalue()
         assert "[UPDATED]" not in stdout.getvalue()

@@ -53,6 +53,17 @@ class TestBuiltinMailChannelHandler:
         assert message_data["receiver"] == ["a@b.com"]
         mock_smtp.send_mail.assert_called_once_with(message_data)
 
+    def test_empty_mail_sender_falls_back_to_default(self, mocker, mail_settings):
+        """mail_sender 配置为空串时，回退到默认发件人"""
+        mock_smtp = mocker.MagicMock()
+        mocker.patch("bkcmsi.plugins.builtin.mail.SMTPClient", return_value=mock_smtp)
+
+        handler = BuiltinMailChannelHandler()
+        message_data = {"title": "t", "content": "c"}
+        handler.handle({**mail_settings, "mail_sender": ""}, [Address(AddressType.EMAIL, "a@b.com")], message_data)
+
+        assert message_data["sender"] == handler.default_mail_sender
+
     def test_custom_sender_preserved(self, mocker, mail_settings):
         """When message_data already has 'sender', it's kept"""
         mock_smtp = mocker.MagicMock()

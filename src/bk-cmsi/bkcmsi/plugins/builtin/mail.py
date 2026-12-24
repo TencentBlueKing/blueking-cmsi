@@ -38,7 +38,7 @@ class BuiltinMailChannelHandler(BuiltinBaseChannelHandler):
         smtp_usetls = settings.get("smtp_usetls", False)
         smtp_timeout = 10
 
-        mail_sender = settings.get("mail_sender", self.default_mail_sender)
+        mail_sender = settings.get("mail_sender") or self.default_mail_sender
         if not message_data.get("sender"):
             message_data["sender"] = mail_sender
 
