@@ -79,6 +79,45 @@ uv run python manage.py list_channels --tenant default
 uv run python manage.py list_channels --tenant default --channel_type mail
 ```
 
+### 2.3 从 ESB 迁移渠道配置（`migrate_channels_from_esb`）
+
+升级存量环境时，可只读拉取 `bk-apigateway` ESB 数据库（`esb_channel` 表）中的 `mail` / `sms` / `voice` / `weixin` 渠道配置，跳过空壳配置后写入 `bk-cmsi` 并自动加密敏感凭据：
+
+```bash
+# 1. 先 dry-run 预览（敏感字段自动脱敏，不写库；密码支持 --esb-db-password 或 ESB_DB_PASSWORD 环境变量）
+ESB_DB_PASSWORD='<password>' uv run python manage.py migrate_channels_from_esb \
+  --esb-db-host <host> --esb-db-port 3306 --esb-db-user <user> --esb-db-name bk_esb --tenant default --dry-run
+
+# 2. 确认无误后正式写入
+ESB_DB_PASSWORD='<password>' uv run python manage.py migrate_channels_from_esb \
+  --esb-db-host <host> --esb-db-port 3306 --esb-db-user <user> --esb-db-name bk_esb --tenant default
+
+# 若在容器内与 bk-cmsi 共用同一 MySQL 实例，可直接传入容器现有环境变量
+ESB_DB_PASSWORD="$MYSQL_PASSWORD" python manage.py migrate_channels_from_esb \
+  --esb-db-host "$MYSQL_HOST" --esb-db-port "$MYSQL_PORT" --esb-db-user "$MYSQL_USER" --esb-db-name bk_esb \
+  --tenant default --dry-run
+```
+
+注意事项：
+- 该命令对 ESB 数据库仅执行只读 `SELECT`，不会修改 ESB 原配置。
+- `--tenant` 必填，需根据部署模式选择目标租户：未开启多租户时填 `default`；开启多租户时填具体租户 ID。注意开启多租户时若仍填 `default`，写入的是所有租户共用的兜底渠道配置（未单独配置该渠道的租户都会回退使用它）。
+- 该命令只迁移 ESB 数据库（`esb_channel.config`）中的渠道配置。若存量环境是通过修改 ESB 代码中的 `components/generic/templates/cmsi/toolkit/configs.py` 文件配置渠道的，数据库中没有对应配置，命令会将其视为空配置跳过，请改用 `configure_channel` 手工配置。
+- 若目标租户的待迁移渠道**已非默认配置**（包括曾被手工修改、仅修改了启用状态、仅配置了 bk-cmsi 独有字段，或已执行过一次迁移），命令默认直接报错并整批拒绝写入；确认需要覆盖时请显式添加 `--overwrite`（覆盖前建议同时备份 `channel_tenantchannel` 与 `channel_tenantchannelsensitiveinfo` 两张表）。因此**迁移成功后再次执行同一命令，也需要添加 `--overwrite`**。
+- `--overwrite` 的语义：
+  - **ESB 管理的字段以 ESB 为准，包括空值覆盖**：如 ESB 中 `wx_token` 为空，覆盖后 bk-cmsi 中原有的 `wx_token` 凭据会被清除；启用状态（`is_active`）与自定义渠道 URL（`dest_url`）同样以 ESB 为准。ESB 运行时对空值有默认回退的字段，按 ESB 实际生效值迁移：`smtp_port` 为空时迁移为 `25`，`wx_type` 为空时迁移为 `qy`；`mail_sender` 为空时原样迁移，发送时由 bk-cmsi 回退到默认发件人，与 ESB 行为一致。
+  - **bk-cmsi 独有的字段保留原有配置**：如 `weixin` 渠道的 `default_sender` / `default_sender_type`。
+- dry-run 会为每个渠道输出 `action`，正式执行前请逐项确认：
+
+  | action | 含义 |
+  |---|---|
+  | `create` | 目标租户尚无该渠道，将新建 |
+  | `update` | 目标渠道仍为默认配置，将直接写入 |
+  | `conflict` | 目标渠道已非默认配置，未加 `--overwrite` 时正式执行会整批拒绝 |
+  | `overwrite` | 目标渠道已非默认配置，已加 `--overwrite`，将按上述语义覆盖 |
+
+- 若同一渠道在不同 `board` 下存在多条有效配置，可通过 `--board <board>` 过滤；若在同一个 `board` 下重复，命令会直接报错，请先在 ESB 中清理重复配置。
+- 以下情况命令会报错并拒绝迁移，请先修正 ESB 配置：`config` 不是合法 JSON、`smtp_port` 非整数或不在 `1~65535` 范围内、敏感字段的值恰好等于掩码 `*******`。
+
 ---
 
 ## 3. 配置发送路由（`configure_route`）
