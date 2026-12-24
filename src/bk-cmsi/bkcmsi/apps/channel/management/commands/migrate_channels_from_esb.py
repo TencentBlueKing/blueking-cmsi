@@ -54,20 +54,17 @@ def _to_bool(val: Any) -> bool:
     return str(val).strip().lower() in {"true", "1", "yes"}
 
 
-def _parse_conf(raw: Any, path: str) -> dict[str, Any]:
-    if not raw or (isinstance(raw, str) and not raw.strip()):
+def _parse_conf(raw: str | None, path: str) -> dict[str, Any]:
+    if not raw:
         return {}
     try:
-        data = json.loads(raw) if isinstance(raw, str) else raw
+        return json.loads(raw)
     except json.JSONDecodeError as exc:
         raise CommandError(f"Invalid JSON in esb_channel.config for '{path}': {exc}") from exc
-    if not isinstance(data, dict):
-        raise CommandError(f"Unsupported esb_channel.config format for '{path}': {type(data).__name__}")
-    return data
 
 
 def _parse_smtp_port(raw: Any, path: str) -> int:
-    if raw is None or (isinstance(raw, str) and not raw.strip()):
+    if raw in (None, ""):
         return 25
     try:
         port = int(raw)
@@ -79,40 +76,40 @@ def _parse_smtp_port(raw: Any, path: str) -> int:
 
 
 def _convert(channel_type: str, conf: dict[str, Any], path: str) -> tuple[str, dict[str, Any]]:
-    custom_url = str(conf.get("dest_url") or "").strip()
+    custom_url = str(conf.get("dest_url") or "")
 
     if channel_type == "mail":
         channel_settings: dict[str, Any] = {
-            "smtp_host": str(conf.get("smtp_host") or "").strip(),
+            "smtp_host": str(conf.get("smtp_host") or ""),
             "smtp_port": _parse_smtp_port(conf.get("smtp_port"), path),
-            "smtp_user": str(conf.get("smtp_user") or "").strip(),
+            "smtp_user": str(conf.get("smtp_user") or ""),
             "smtp_pwd": str(conf.get("smtp_pwd") or ""),
             "smtp_usessl": _to_bool(conf.get("smtp_usessl", False)),
             "smtp_usetls": _to_bool(conf.get("smtp_usetls", False)),
-            "mail_sender": str(conf.get("mail_sender") or "").strip(),
+            "mail_sender": str(conf.get("mail_sender") or ""),
         }
     elif channel_type == "sms":
         channel_settings = {
-            "qcloud_app_id": str(conf.get("qcloud_app_id") or "").strip(),
+            "qcloud_app_id": str(conf.get("qcloud_app_id") or ""),
             "qcloud_app_key": str(conf.get("qcloud_app_key") or ""),
-            "qcloud_sms_sign": str(conf.get("qcloud_sms_sign") or "").strip(),
+            "qcloud_sms_sign": str(conf.get("qcloud_sms_sign") or ""),
         }
     elif channel_type == "voice":
         channel_settings = {
-            "qcloud_app_id": str(conf.get("qcloud_app_id") or "").strip(),
+            "qcloud_app_id": str(conf.get("qcloud_app_id") or ""),
             "qcloud_app_key": str(conf.get("qcloud_app_key") or ""),
         }
     else:
         channel_settings = {
-            "wx_type": str(conf.get("wx_type") or "").strip(),
-            "wx_app_id": str(conf.get("wx_app_id") or "").strip(),
+            "wx_type": str(conf.get("wx_type") or ""),
+            "wx_app_id": str(conf.get("wx_app_id") or ""),
             "wx_secret": str(conf.get("wx_secret") or ""),
             "wx_token": str(conf.get("wx_token") or ""),
-            "wx_template_id": str(conf.get("wx_template_id") or "").strip(),
-            "corp_id": str(conf.get("wx_qy_corpid") or conf.get("corp_id") or "").strip(),
-            "corp_secret": str(conf.get("wx_qy_corpsecret") or conf.get("corp_secret") or ""),
-            "agent_id": str(conf.get("wx_qy_agentid") or conf.get("agent_id") or "").strip(),
-            "to_user": str(conf.get("to_user") or "").strip(),
+            "wx_template_id": str(conf.get("wx_template_id") or ""),
+            "corp_id": str(conf.get("wx_qy_corpid") or ""),
+            "corp_secret": str(conf.get("wx_qy_corpsecret") or ""),
+            "agent_id": str(conf.get("wx_qy_agentid") or ""),
+            "to_user": str(conf.get("to_user") or ""),
         }
 
     return custom_url, channel_settings
@@ -131,7 +128,7 @@ def _is_default_channel_config(channel: TenantChannel) -> bool:
     """
     if channel.tenant_id != DEFAULT_CHANNEL_TENANT_ID:
         return False
-    raw_default = settings.DEFAULT_CHANNEL_SETTINGS.get(channel.channel_type.type, {})
+    raw_default = settings.DEFAULT_CHANNEL_SETTINGS[channel.channel_type.type]
     default_settings = {k: v for k, v in raw_default.items() if k != "custom_channel_url"}
     return (
         channel.enabled is True
@@ -289,7 +286,7 @@ class Command(BaseCommand):
         matched: dict[str, dict[str, Any]] = {}
         for row in rows:
             path = row["path"]
-            channel_type = PATH_TO_CHANNEL.get(str(path).strip("/"))
+            channel_type = PATH_TO_CHANNEL.get(path.strip("/"))
             if not channel_type:
                 continue
             custom_url, channel_settings = _convert(channel_type, _parse_conf(row["config"], path), path)
