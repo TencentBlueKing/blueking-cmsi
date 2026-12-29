@@ -14,8 +14,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
+import json
+
 import pytest
+from django.conf import settings as django_settings
 from django.core.cache import caches
+from django_redis import get_redis_connection
 
 from bkcmsi.apps.weixin.models import WeixinMpAccessToken
 from bkcmsi.plugins.builtin.exceptions import BuiltinConfigError, BuiltinWeixinApiError
@@ -203,6 +207,19 @@ class TestWeixinQYClient:
         cache_key = client._token_cache_key("corp", "secret")
         assert 0 < caches["redis"].ttl(cache_key) <= 600
         assert "secret" not in cache_key
+
+    def test_redis_cache_uses_json_serializer(self, mocker):
+        assert (
+            django_settings.CACHES["redis"]["OPTIONS"]["SERIALIZER"] == "django_redis.serializers.json.JSONSerializer"
+        )
+        mocker.patch("bkcmsi.plugins.builtin.weixin.http_get", return_value=_token_response("tok-json"))
+        client = WeixinQYClient(QY_SETTINGS)
+
+        client.get_token()
+
+        raw_key = caches["redis"].make_key(client._token_cache_key("corp", "secret"))
+        raw_value = get_redis_connection("redis").get(raw_key)
+        assert json.loads(raw_value.decode()) == "tok-json"
 
     def test_need_refresh_bypasses_cache(self, mocker):
         http_get = mocker.patch(
