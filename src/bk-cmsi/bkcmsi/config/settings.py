@@ -520,7 +520,7 @@ CACHES: Dict[str, Any] = {
         # 缓存的 Key 前缀
         "KEY_PREFIX": "bkcmsi",
         # 避免同缓存 Key 在不同版本之间存在差异导致读取的值非期望的
-        "VERSION": 1,
+        "VERSION": 2,
         "OPTIONS": {
             # Sentinel 模式 django_redis.client.SentinelClient (django-redis>=5.0.0)
             # 单实例模式 django_redis.client.DefaultClient
@@ -533,8 +533,8 @@ CACHES: Dict[str, Any] = {
             # 连接建立后的读写操作超时设置，单位秒
             "SOCKET_TIMEOUT": 5,
             "IGNORE_EXCEPTIONS": False,
-            # 默认使用 pickle 序列化数据，可选序列化方式有：pickle、json、msgpack
-            # "SERIALIZER": "django_redis.serializers.pickle.PickleSerializer"
+            # 使用 JSON 序列化缓存数据
+            "SERIALIZER": "django_redis.serializers.json.JSONSerializer",
             # Redis 连接池配置
             "CONNECTION_POOL_KWARGS": {
                 # redis-py 默认不会关闭连接，可能会造成连接过多，导致 Redis 无法服务，因此需要设置最大值连接数
