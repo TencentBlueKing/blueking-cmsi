@@ -14,11 +14,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
-"""Lightweight masking of sensitive HTTP headers and payloads for logging."""
+"""Lightweight masking of HTTP URLs, headers and payloads for logging."""
 
 import re
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from django.conf import settings
 
@@ -75,6 +76,16 @@ def sanitize_headers(headers: Mapping[str, Any] | None) -> dict[str, Any] | None
         return None
 
     return {key: (mask_value(value) if is_sensitive_key(key) else value) for key, value in headers.items()}
+
+
+def sanitize_url(url: str) -> str:
+    """日志只保留协议、主机（含端口）和路径；解析失败不影响请求处理。"""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return MASK
+    host = parts.netloc.rpartition("@")[2]
+    return urlunsplit((parts.scheme, host, parts.path, "", ""))
 
 
 def sanitize_data(data: Any, max_depth: int = MAX_DEPTH) -> Any:

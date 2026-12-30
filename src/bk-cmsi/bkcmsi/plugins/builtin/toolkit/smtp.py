@@ -75,13 +75,11 @@ class SMTPClient:
             smtp.quit()
         except Exception as e:  # pylint: disable=broad-except
             logger.exception(
-                "request_smtp_error send mail exception, server: %s:%s, mail_sender: %s, "
-                "all_receiver: %s, mail_msg: %s",
+                "request_smtp_error send mail exception, server: %s:%s, mail_sender: %s, receiver_count: %d",
                 self.smtp_host,
                 self.smtp_port,
                 mail_sender,
-                all_receiver,
-                msg.as_string(),
+                len(all_receiver),
             )
             raise BuiltinSmtpError(f"Failed to send mail: {type(e).__name__}: {e}") from e
 

@@ -14,6 +14,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
+import logging
+
 import pytest
 
 from bkcmsi.plugins.builtin.exceptions import BuiltinSmtpError
@@ -131,3 +133,21 @@ class TestSMTPClient:
             client.send_mail(kwargs)
 
         assert exc_info.value.__cause__ is original_error
+
+    def test_smtp_exception_log_omits_mail_content(self, mocker, caplog):
+        mock_smtp = mocker.MagicMock()
+        mock_smtp.sendmail.side_effect = ConnectionError("Connection refused")
+        mocker.patch("bkcmsi.plugins.builtin.toolkit.smtp.smtplib.SMTP", return_value=mock_smtp)
+        kwargs = {
+            "sender": "from@example.com",
+            "receiver": ["to@example.com"],
+            "title": "Test",
+            "content": "verification-code-123456",
+        }
+
+        with caplog.at_level(logging.ERROR, logger="component"), pytest.raises(BuiltinSmtpError):
+            SMTPClient(smtp_host="smtp.example.com", smtp_port=25).send_mail(kwargs)
+
+        assert "receiver_count: 1" in caplog.text
+        assert "verification-code-123456" not in caplog.text
+        assert "Content-Type" not in caplog.text

@@ -16,7 +16,13 @@
 
 import pytest
 
-from bkcmsi.utils.log_scrubber import MASK, mask_value, sanitize_data, sanitize_headers
+from bkcmsi.utils.log_scrubber import (
+    MASK,
+    mask_value,
+    sanitize_data,
+    sanitize_headers,
+    sanitize_url,
+)
 
 
 @pytest.mark.parametrize(
@@ -78,3 +84,18 @@ def test_sanitize_data_masks_nested_fields_and_respects_max_depth():
     }
     assert payload["nested"][0]["corpsecret"] == "sec-1"
     assert sanitize_data({"a": {"b": {"c": "v"}}}, max_depth=1) == {"a": {"b": MASK}}
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("https://example.com/send", "https://example.com/send"),
+        ("https://example.com/send?access_token=tok&x=1#frag", "https://example.com/send"),
+        ("https://user:p@ss@example.com:8443/path", "https://example.com:8443/path"),
+        ("https://[::1]:8443/a%20b?x=1", "https://[::1]:8443/a%20b"),
+        ("/cgi-bin/gettoken?corpid=ww1&corpsecret=sec-1", "/cgi-bin/gettoken"),
+        ("https://[invalid/path?key=secret", MASK),
+    ],
+)
+def test_sanitize_url(raw, expected):
+    assert sanitize_url(raw) == expected
