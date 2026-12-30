@@ -46,7 +46,7 @@ class Command(BaseCommand):
                 "channel_type": channel.channel_type.type,
                 "enabled": channel.enabled,
                 "custom_channel_url": channel.custom_channel_url,
-                "settings": channel.get_settings(),
+                "settings": channel.settings,
             }
             result.append(channel_data)
 

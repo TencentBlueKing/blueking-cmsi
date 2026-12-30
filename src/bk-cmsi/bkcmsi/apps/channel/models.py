@@ -83,10 +83,11 @@ class TenantChannel(models.Model):
 
         注意：结果包含敏感信息，接口暴露请谨慎使用
         """
+        channel_settings = dict(self.settings)
         for info in self.sensitive_infos.all():
-            if info.key in self.settings:
-                self.settings[info.key] = info.value
-        return self.settings
+            if info.key in channel_settings:
+                channel_settings[info.key] = info.value
+        return channel_settings
 
     @transaction.atomic()
     def set_settings(self, settings: dict) -> None:

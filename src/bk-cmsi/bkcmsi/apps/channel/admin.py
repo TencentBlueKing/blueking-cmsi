@@ -14,7 +14,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
-from django import forms
 from django.contrib import admin
 from django.db import transaction
 
@@ -29,19 +28,8 @@ class ChannelTypeAdmin(admin.ModelAdmin):
     list_per_page = 10
 
 
-class TenantChannelAdminForm(forms.ModelForm):
-    class Meta:
-        model = TenantChannel
-        fields = "__all__"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if self.instance and self.instance.pk:
-            self.initial["settings"] = self.instance.get_settings()
-
-
 class TenantChannelAdmin(admin.ModelAdmin):
-    form = TenantChannelAdminForm
+    # settings 中的敏感字段以 SENSITIVE_MASK 展示，原样保存时保留已有凭证
     # readonly_fields = ("id", "tenant_id", "channel_type")
     list_display = ("id", "tenant_id", "channel_type", "enabled")
     list_filter = ("tenant_id", "channel_type", "enabled")

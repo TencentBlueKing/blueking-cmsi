@@ -62,4 +62,5 @@ class Command(BaseCommand):
 
         tenant_channel.set_settings(config.get("settings", {}))
 
-        self.stdout.write(self.style.SUCCESS(f"Successfully configured channel: {config}"))
+        masked_config = {**config, "settings": tenant_channel.settings}
+        self.stdout.write(self.style.SUCCESS(f"Successfully configured channel: {masked_config}"))

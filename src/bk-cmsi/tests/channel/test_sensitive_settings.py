@@ -136,17 +136,17 @@ class TestGetSettings:
         fresh = TenantChannel.objects.get(pk=channel.pk)
         assert fresh.settings["smtp_pwd"] == SENSITIVE_MASK
 
-    def test_fills_in_place_by_contract(self, channel):
-        """固化已知副作用：get_settings() 就地填充 self.settings。
-
-        该行为使得调用后禁止对该实例 save()，若将来改为返回拷贝，本用例会提示。
-        """
+    def test_returns_copy_and_keeps_instance_masked(self, channel):
         channel.set_settings({"smtp_pwd": "s3cret"})
 
         fresh = TenantChannel.objects.get(pk=channel.pk)
         returned = fresh.get_settings()
-        assert returned is fresh.settings
-        assert fresh.settings["smtp_pwd"] == "s3cret"
+        assert returned["smtp_pwd"] == "s3cret"
+        assert fresh.settings["smtp_pwd"] == SENSITIVE_MASK
+
+        fresh.save()
+        fresh.refresh_from_db()
+        assert fresh.settings["smtp_pwd"] == SENSITIVE_MASK
 
     def test_orphan_key_skipped(self, channel):
         """主表已无该键时不 merge，避免白名单缩小后写回失效字段"""
