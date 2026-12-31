@@ -14,15 +14,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
-import logging
 
 from bkcmsi.plugins.models import Address
 
 from .base import BuiltinBaseChannelHandler
 from .exceptions import BuiltinConfigError
 from .toolkit.smtp import SMTPClient
-
-logger = logging.getLogger("component")
 
 
 class BuiltinMailChannelHandler(BuiltinBaseChannelHandler):
