@@ -18,7 +18,7 @@ import pytest
 from django.contrib.admin.sites import AdminSite
 from django.core.management import call_command
 
-from bkcmsi.apps.channel.admin import TenantChannelAdmin, TenantChannelAdminForm
+from bkcmsi.apps.channel.admin import TenantChannelAdmin
 from bkcmsi.apps.channel.constants import SENSITIVE_MASK
 from bkcmsi.apps.channel.models import TenantChannel, TenantChannelSensitiveInfo
 
@@ -111,14 +111,17 @@ class TestAdminSaveModel:
         assert obj.settings["smtp_pwd"] == SENSITIVE_MASK
         assert TenantChannelSensitiveInfo.objects.get(channel=obj, key="smtp_pwd").value == "s3cret"
 
-    def test_admin_form_prefills_plaintext(self, mail_channel_type, db):
+    def test_admin_form_prefills_mask(self, mail_channel_type, db, rf, admin_user):
         channel = TenantChannel.objects.create(
             tenant_id="t8", channel_type=mail_channel_type, settings={"smtp_pwd": "s3cret"}
         )
+        request = rf.get("/")
+        request.user = admin_user
 
         fresh = TenantChannel.objects.get(pk=channel.pk)
-        form = TenantChannelAdminForm(instance=fresh)
-        assert form.initial["settings"]["smtp_pwd"] == "s3cret"
+        form_cls = TenantChannelAdmin(TenantChannel, AdminSite()).get_form(request, fresh)
+        form = form_cls(instance=fresh)
+        assert form.initial["settings"]["smtp_pwd"] == SENSITIVE_MASK
 
 
 class TestKnownGapRegression:

@@ -19,6 +19,7 @@ from io import StringIO
 import pytest
 from django.core.management import call_command
 
+from bkcmsi.apps.channel.constants import SENSITIVE_MASK
 from bkcmsi.apps.channel.models import ChannelType, TenantChannel
 
 pytestmark = pytest.mark.django_db
@@ -37,6 +38,17 @@ class TestListChannelsCommand:
         output = out.getvalue()
         assert "mail" in output
         assert "tenant_list" in output
+
+    def test_sensitive_settings_are_masked(self):
+        ct, _ = ChannelType.objects.get_or_create(type="mail", defaults={"name": "邮件"})
+        TenantChannel.objects.create(tenant_id="tenant_mask", channel_type=ct, settings={"smtp_pwd": "s3cret"})
+        out = StringIO()
+
+        call_command("list_channels", "--tenant", "tenant_mask", stdout=out)
+
+        output = out.getvalue()
+        assert "s3cret" not in output
+        assert SENSITIVE_MASK in output
 
     def test_no_channels_raises(self):
         with pytest.raises(ValueError, match="No matching"):
