@@ -37,6 +37,16 @@ from bkcmsi.utils.std_error import APIError
 logger = logging.getLogger(__name__)
 
 
+def _split_protected_users(tenant_id: str, usernames: list[str]) -> tuple[list[str], list[str]]:
+    kept, dropped = [], []
+    for name in usernames:
+        if (tenant_id, name) in settings.PROTECTED_USERS:
+            dropped.append(name)
+        else:
+            kept.append(name)
+    return kept, dropped
+
+
 class MessageSender:
     @observe_send
     def send(self, command: SendCommand, context: SendContext) -> DeliveryResult | ForwardResult:
@@ -66,6 +76,7 @@ class MessageSender:
         )
         result = DeliveryResult(channel_id=channel.id, outcomes=outcomes, invalid_receivers=resolution.not_found)
 
+        # FIXME：不同批次的 cc/cc_username 重复发送问题如何解决？
         delivered_cc = len(command.cc) if result.succeeded else 0
         self._commit_quota(command, context.app_code, len(result.succeeded) + delivered_cc)
         if result.succeeded:
@@ -147,17 +158,7 @@ class MessageSender:
         return dict.fromkeys((item.key for item in items), code)
 
     @staticmethod
-    def _split_protected_users(tenant_id: str, usernames: list[str]) -> tuple[list[str], list[str]]:
-        kept, dropped = [], []
-        for name in usernames:
-            if (tenant_id, name) in settings.PROTECTED_USERS:
-                dropped.append(name)
-            else:
-                kept.append(name)
-        return kept, dropped
-
-    @classmethod
-    def _drop_protected_users(cls, command: SendCommand, app_code: str) -> tuple[SendCommand, list[str]]:
+    def _drop_protected_users(command: SendCommand, app_code: str) -> tuple[SendCommand, list[str]]:
         """去掉受保护用户（含邮件抄送）；调用方应用在白名单内时不过滤。"""
         if (
             not settings.PROTECTED_USERS
@@ -166,8 +167,8 @@ class MessageSender:
         ):
             return command, []
 
-        kept_usernames, dropped_usernames = cls._split_protected_users(command.tenant_id, command.usernames)
-        kept_cc, dropped_cc = cls._split_protected_users(command.tenant_id, command.cc_usernames)
+        kept_usernames, dropped_usernames = _split_protected_users(command.tenant_id, command.usernames)
+        kept_cc, dropped_cc = _split_protected_users(command.tenant_id, command.cc_usernames)
         dropped = dropped_usernames + dropped_cc
         if not dropped:
             return command, []
