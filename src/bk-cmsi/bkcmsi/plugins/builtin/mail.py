@@ -16,7 +16,6 @@
 
 import logging
 
-from bkcmsi.common.local import local
 from bkcmsi.plugins.models import Address
 
 from .base import BuiltinBaseChannelHandler
@@ -56,11 +55,6 @@ class BuiltinMailChannelHandler(BuiltinBaseChannelHandler):
             smtp_usessl=smtp_usessl,
             smtp_usetls=smtp_usetls,
             smtp_timeout=smtp_timeout,
-        )
-        logger.debug(
-            "[request_id=%s] call MailHandler handle, data=%s",
-            local.request_id,
-            message_data,
         )
         smtp_client.send_mail(message_data)
         return {"message": "ok"}
