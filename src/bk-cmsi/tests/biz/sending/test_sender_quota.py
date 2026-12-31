@@ -50,7 +50,11 @@ def _command(message_data, tenant_id="acme", channel_type="sms"):
     data = dict(message_data)
     receivers = data.pop("receiver", None) or []
     usernames = data.pop("receiver__username", None) or []
-    return SendCommand(tenant_id, channel_type, data, receivers=receivers, usernames=usernames)
+    cc = data.pop("cc", None) or []
+    cc_usernames = data.pop("cc__username", None) or []
+    return SendCommand(
+        tenant_id, channel_type, data, receivers=receivers, usernames=usernames, cc=cc, cc_usernames=cc_usernames
+    )
 
 
 def _create_quota(**kwargs):
@@ -175,6 +179,41 @@ class TestServiceQuota:
 
         assert exc_info.value.code == "QUOTA_EXCEEDED"
         adapter.send.assert_not_called()
+
+    def test_mail_cc_is_counted_in_quota_check_and_commit(self, make_service):
+        rule = _create_quota(channel_type="mail", limit_value=3)
+        store = RedisCounterStore(client=fakeredis.FakeRedis())
+        adapter = MagicMock()
+        adapter.send.return_value = AdapterSendResult(succeeded=["a@example.com"])
+        mail_channel = ResolvedChannel(id=1, tenant_id="acme", channel_type="mail", settings={}, custom_channel_url="")
+        service = make_service(
+            store,
+            resolver=_resolver(_batch("builtin", "a@example.com")),
+            adapter_cls_resolver=_adapter_resolver(adapter),
+            channel=mail_channel,
+        )
+
+        # 1 个主收件人 + 3 个 cc = 4 > 3，应直接拒发
+        with pytest.raises(APIError) as exc_info:
+            service.send(
+                _command(
+                    {"receiver": ["a@example.com"], "cc": ["c1@example.com", "c2@example.com", "c3@example.com"]},
+                    channel_type="mail",
+                ),
+                SendContext({}),
+            )
+        assert exc_info.value.code == "QUOTA_EXCEEDED"
+        assert store.get(build_counter_key(rule)) == 0
+
+        # 1 个主收件人 + 2 个 cc = 3，发成功后完整记 3 条
+        service.send(
+            _command(
+                {"receiver": ["a@example.com"], "cc": ["c1@example.com", "c2@example.com"]},
+                channel_type="mail",
+            ),
+            SendContext({}),
+        )
+        assert store.get(build_counter_key(rule)) == 3
 
 
 class TestServiceQuotaRoutedPath:

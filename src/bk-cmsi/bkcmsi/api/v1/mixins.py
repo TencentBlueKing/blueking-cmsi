@@ -60,6 +60,8 @@ class SendApiMixin(generics.CreateAPIView, ABC):
         message_data = self._process_input_data(serializer.validated_data)
         receivers = message_data.pop("receiver", None) or []
         usernames = message_data.pop("receiver__username", None) or []
+        cc = message_data.pop("cc", None) or []
+        cc_usernames = message_data.pop("cc__username", None) or []
 
         result = self.send_service_class().send(
             SendCommand(
@@ -67,8 +69,10 @@ class SendApiMixin(generics.CreateAPIView, ABC):
                 channel_type=self.channel_type,
                 message_data=message_data,
                 receivers=receivers,
-                # receiver 与 receiver__username 同时传入时以 receiver 为准
+                # receiver 与 receiver__username 同时传入时以 receiver 为准, cc 同理
                 usernames=[] if receivers else usernames,
+                cc=cc,
+                cc_usernames=[] if cc else cc_usernames,
             ),
             SendContext(
                 request_headers=request.headers,

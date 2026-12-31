@@ -33,8 +33,15 @@ pytestmark = pytest.mark.django_db
 PROTECTED = frozenset({("tenant-a", "admin")})
 
 
-def _command(tenant_id="tenant-a", usernames=None, extra=None):
-    return SendCommand(tenant_id, "mail", dict(extra or {}), usernames=usernames or [])
+def _command(tenant_id="tenant-a", usernames=None, extra=None, cc=None, cc_usernames=None):
+    return SendCommand(
+        tenant_id,
+        "mail",
+        dict(extra or {}),
+        usernames=usernames or [],
+        cc=cc or [],
+        cc_usernames=cc_usernames or [],
+    )
 
 
 def _channel(url="https://example.com/send"):
@@ -173,6 +180,48 @@ def test_partial_drop_sends_remaining_and_counts_quota(make_service, custom_send
         {"receiver": ["user-a@example.com"], "title": "hello", "invalid_usernames": []},
     )
     quota_guard.commit.assert_called_once_with("tenant-a", "bk_job", "mail", 1)
+
+
+@override_settings(PROTECTED_USERS=PROTECTED, PROTECTED_USERS_ALLOWED_APP_CODES=frozenset())
+def test_drops_protected_user_in_mail_cc_username(make_service, custom_sender, user_detail_resolver):
+    quota_guard = MagicMock()
+    service = make_service(quota_guard=quota_guard)
+    command = _command(
+        usernames=["user-a"],
+        extra={"title": "hello"},
+        cc_usernames=["admin", "user-b"],
+    )
+
+    result = service.send(command, SendContext({}, app_code="bk_job"))
+
+    assert isinstance(result, ForwardResult)
+    # 过滤掉 admin 后剩余 1 个主收件人 + 1 个抄送人 = 2
+    quota_guard.check.assert_called_once_with("tenant-a", "bk_job", "mail", 2)
+    quota_guard.commit.assert_called_once_with("tenant-a", "bk_job", "mail", 2)
+    custom_sender.assert_called_once_with(
+        "https://example.com/send",
+        {
+            "receiver": ["user-a@example.com"],
+            "cc": ["user-b@example.com"],
+            "title": "hello",
+            "invalid_usernames": [],
+        },
+    )
+    assert command.cc_usernames == ["admin", "user-b"]
+
+
+@override_settings(PROTECTED_USERS=PROTECTED, PROTECTED_USERS_ALLOWED_APP_CODES=frozenset())
+def test_all_primary_dropped_raises_even_with_cc(make_service, custom_sender):
+    quota_guard = MagicMock()
+    service = make_service(quota_guard=quota_guard)
+    command = _command(usernames=["admin"], extra={"title": "hello"}, cc=["other@example.com"])
+
+    with pytest.raises(APIError) as exc_info:
+        service.send(command, SendContext({}, app_code="bk_job"))
+
+    assert exc_info.value.code == "ALL_RECEIVERS_FILTERED"
+    quota_guard.check.assert_not_called()
+    custom_sender.assert_not_called()
 
 
 @override_settings(PROTECTED_USERS=PROTECTED, PROTECTED_USERS_ALLOWED_APP_CODES=frozenset())

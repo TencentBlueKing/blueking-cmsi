@@ -52,6 +52,10 @@ def build_custom_channel_payload(command: SendCommand) -> tuple[dict, list[str]]
         payload["receiver"] = command.receivers
     if command.usernames:
         payload["receiver__username"] = command.usernames
+    if command.cc:
+        payload["cc"] = command.cc
+    if command.cc_usernames:
+        payload["cc__username"] = command.cc_usernames
 
     extract_contact = _CONTACT_EXTRACTORS.get(command.channel_type)
     if not extract_contact:

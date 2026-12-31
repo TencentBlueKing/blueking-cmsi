@@ -30,11 +30,15 @@ class SendCommand:
     receivers: list = field(default_factory=list)
     # 蓝鲸用户名（receiver__username）
     usernames: list[str] = field(default_factory=list)
+    # 邮件直传抄送（cc）
+    cc: list[str] = field(default_factory=list)
+    # 邮件抄送用户名（cc__username）
+    cc_usernames: list[str] = field(default_factory=list)
 
     @property
     def recipient_count(self) -> int:
-        # receivers 与 usernames 至多一个非空（接口层以 receiver 为准）
-        return len(self.receivers or self.usernames)
+        # receivers 与 usernames、cc 与 cc_usernames 各自至多一个非空（接口层以直传为准）
+        return len(self.receivers or self.usernames) + len(self.cc or self.cc_usernames)
 
 
 @dataclass(frozen=True)

@@ -52,7 +52,11 @@ def _command(channel_type, message_data):
     data = dict(message_data)
     receivers = data.pop("receiver", None) or []
     usernames = data.pop("receiver__username", None) or []
-    return SendCommand("tenant_a", channel_type, data, receivers=receivers, usernames=usernames)
+    cc = data.pop("cc", None) or []
+    cc_usernames = data.pop("cc__username", None) or []
+    return SendCommand(
+        "tenant_a", channel_type, data, receivers=receivers, usernames=usernames, cc=cc, cc_usernames=cc_usernames
+    )
 
 
 @pytest.fixture
@@ -153,12 +157,13 @@ class TestBuildCustomChannelPayload:
         assert payload["receiver"] == ["alice_wx"]
 
     def test_command_is_not_mutated(self, user_lookup):
-        command = SendCommand("tenant_a", "mail", {"title": "t", "cc__username": ["alice"]}, usernames=["alice"])
+        command = SendCommand("tenant_a", "mail", {"title": "t"}, usernames=["alice"], cc_usernames=["alice"])
 
         build_custom_channel_payload(command)
 
-        assert command.message_data == {"title": "t", "cc__username": ["alice"]}
+        assert command.message_data == {"title": "t"}
         assert command.usernames == ["alice"]
+        assert command.cc_usernames == ["alice"]
 
 
 @pytest.fixture
