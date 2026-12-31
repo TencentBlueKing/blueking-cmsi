@@ -20,8 +20,12 @@ from .models import WeixinMpAccessToken
 
 
 class WxmpAccessTokenAdmin(admin.ModelAdmin):
-    list_display = ("wx_app_id", "access_token", "expires")
-    search_fields = ("wx_app_id", "access_token")
+    list_display = ("wx_app_id", "expires", "last_updated_time")
+    search_fields = ("wx_app_id",)
+    exclude = ("access_token",)
+
+    def has_add_permission(self, request):
+        return False
 
 
 admin.site.register(WeixinMpAccessToken, WxmpAccessTokenAdmin)

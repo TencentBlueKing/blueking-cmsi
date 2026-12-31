@@ -14,6 +14,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
+from blue_krill.models.fields import EncryptField
 from django.db import models
 from django.utils import timezone
 
@@ -22,7 +23,7 @@ class WeixinMpAccessToken(models.Model):
     """保存微信公众号业务的 AccessToken"""
 
     wx_app_id = models.CharField("微信 APPID", max_length=128)
-    access_token = models.CharField("凭证", max_length=1024)
+    access_token = EncryptField(verbose_name="凭证")
     expires = models.DateTimeField("凭证过期时间")
     last_updated_time = models.DateTimeField("最后访问时间", default=timezone.now)
 
