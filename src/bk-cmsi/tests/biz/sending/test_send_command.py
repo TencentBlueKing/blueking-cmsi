@@ -34,3 +34,16 @@ class TestRecipientCount:
         command = SendCommand("acme", "sms", {}, receivers=receivers, usernames=usernames)
 
         assert command.recipient_count == expected
+
+    @pytest.mark.parametrize(
+        ("cc", "cc_usernames", "expected"),
+        [
+            (["c1@example.com", "c2@example.com"], [], 3),
+            ([], ["u2", "u3"], 3),
+            (["c1@example.com"], ["u2", "u3"], 2),
+        ],
+    )
+    def test_mail_includes_cc_in_recipient_count(self, cc, cc_usernames, expected):
+        command = SendCommand("acme", "mail", {}, receivers=["a@example.com"], cc=cc, cc_usernames=cc_usernames)
+
+        assert command.recipient_count == expected

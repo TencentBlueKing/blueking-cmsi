@@ -44,7 +44,7 @@ class MessageSender:
         channel = resolve_channel(command.tenant_id, command.channel_type)
 
         command, dropped = self._drop_protected_users(command, context.app_code)
-        if dropped and command.recipient_count == 0:
+        if dropped and not (command.receivers or command.usernames):
             raise error_codes.ALL_RECEIVERS_FILTERED
 
         requested = command.recipient_count
@@ -60,12 +60,14 @@ class MessageSender:
     def _deliver(self, command: SendCommand, channel: ResolvedChannel, context: SendContext) -> DeliveryResult:
         sender = self._get_bound_sender(command.tenant_id, context.app_code, command.channel_type)
         resolution = resolve_recipients(command)
+        message_data = {**command.message_data, "cc": command.cc} if command.cc else command.message_data
         outcomes = self._deliver_batches(
-            resolution.batches, command.channel_type, channel.settings, command.message_data, context, sender
+            resolution.batches, command.channel_type, channel.settings, message_data, context, sender
         )
         result = DeliveryResult(channel_id=channel.id, outcomes=outcomes, invalid_receivers=resolution.not_found)
 
-        self._commit_quota(command, context.app_code, len(result.succeeded))
+        delivered_cc = len(command.cc) if result.succeeded else 0
+        self._commit_quota(command, context.app_code, len(result.succeeded) + delivered_cc)
         if result.succeeded:
             return result
 
@@ -145,32 +147,34 @@ class MessageSender:
         return dict.fromkeys((item.key for item in items), code)
 
     @staticmethod
-    def _drop_protected_users(command: SendCommand, app_code: str) -> tuple[SendCommand, list[str]]:
-        """去掉受保护用户；调用方应用在白名单内时不过滤。返回 (过滤后的发送命令, 被去掉的用户名)"""
+    def _split_protected_users(tenant_id: str, usernames: list[str]) -> tuple[list[str], list[str]]:
+        kept, dropped = [], []
+        for name in usernames:
+            if (tenant_id, name) in settings.PROTECTED_USERS:
+                dropped.append(name)
+            else:
+                kept.append(name)
+        return kept, dropped
+
+    @classmethod
+    def _drop_protected_users(cls, command: SendCommand, app_code: str) -> tuple[SendCommand, list[str]]:
+        """去掉受保护用户（含邮件抄送）；调用方应用在白名单内时不过滤。"""
         if (
             not settings.PROTECTED_USERS
-            or not command.usernames
+            or (not command.usernames and not command.cc_usernames)
             or app_code in settings.PROTECTED_USERS_ALLOWED_APP_CODES
         ):
             return command, []
 
-        kept, dropped = [], []
-        for name in command.usernames:
-            if (command.tenant_id, name) in settings.PROTECTED_USERS:
-                dropped.append(name)
-            else:
-                kept.append(name)
+        kept_usernames, dropped_usernames = cls._split_protected_users(command.tenant_id, command.usernames)
+        kept_cc, dropped_cc = cls._split_protected_users(command.tenant_id, command.cc_usernames)
+        dropped = dropped_usernames + dropped_cc
         if not dropped:
             return command, []
 
         for name in dropped:
-            logger.info(
-                "skip protected user tenant=%s user=%s app=%s",
-                command.tenant_id,
-                name,
-                app_code,
-            )
-        return replace(command, usernames=kept), dropped
+            logger.info("skip protected user tenant=%s user=%s app=%s", command.tenant_id, name, app_code)
+        return replace(command, usernames=kept_usernames, cc_usernames=kept_cc), dropped
 
     @staticmethod
     def _get_bound_sender(tenant_id: str, app_code: str, channel_type: str) -> Sender | None:

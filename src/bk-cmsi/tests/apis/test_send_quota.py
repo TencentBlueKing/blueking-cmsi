@@ -58,14 +58,17 @@ def _create_quota(**kwargs):
     return quota
 
 
-def _post(receivers, app_code=""):
+def _post(receivers, app_code="", cc=None):
     """线上请求必经网关鉴权，request.app 一定存在，因此这里始终构造网关应用对象。"""
+    payload = {"receiver": receivers, "title": "hello", "content": "world"}
+    if cc is not None:
+        payload["cc"] = cc
     request = type(
         "FakePostRequest",
         (),
         {
             "tenant_id": "tenant_a",
-            "data": {"receiver": receivers, "title": "hello", "content": "world"},
+            "data": payload,
             "headers": {},
             "app": type("FakeGatewayApp", (), {"bk_app_code": app_code})(),
         },
@@ -134,3 +137,12 @@ class TestSendQuotaEndToEnd:
         assert render_json(blocked)["error"]["code"] == "RESOURCE_EXHAUSTED"
         assert render_json(blocked)["error"]["details"][0]["code"] == "QUOTA_EXCEEDED"
         assert mock_adapter_send.call_count == 2
+
+    def test_mail_cc_exceeding_quota_returns_429(self, tenant_mail_channel, mock_adapter_send, quota_counter):
+        _create_quota(limit_value=2)
+
+        blocked = _post(["a@example.com"], cc=["c1@example.com", "c2@example.com"])
+
+        assert blocked.status_code == 429
+        assert render_json(blocked)["error"]["details"][0]["code"] == "QUOTA_EXCEEDED"
+        mock_adapter_send.assert_not_called()
