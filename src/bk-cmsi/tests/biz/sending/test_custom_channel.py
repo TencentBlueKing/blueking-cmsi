@@ -14,11 +14,17 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
+import logging
+
 import pytest
 
 from bkcmsi.apps.channel.constants import ChannelTypeEnum
 from bkcmsi.biz.channel.channel_resolver import ResolvedChannel
-from bkcmsi.biz.sending.custom_channel import build_custom_channel_payload, forward_to_custom_channel
+from bkcmsi.biz.sending.custom_channel import (
+    build_custom_channel_payload,
+    call_custom_channel_url,
+    forward_to_custom_channel,
+)
 from bkcmsi.biz.sending.models import ForwardResult, SendCommand
 from bkcmsi.components.bk_user import BkUserProfile
 from bkcmsi.utils.std_error import APIError
@@ -213,3 +219,31 @@ class TestForwardToCustomChannel:
         assert exc_info.value.code == "INVALID_RECEIVER"
         assert exc_info.value.status_code == 400
         assert exc_info.value.data == {"failed": ["ghost"]}
+
+
+def test_call_custom_channel_url_masks_sensitive_log_fields(mocker, caplog):
+    http_post = mocker.patch(f"{CUSTOM_CHANNEL_MODULE}.http_post", return_value=(True, {"token": "resp-secret"}))
+    url = "https://example.com/send?key=url-secret&x=1"
+    data = {"content": "hello", "wx_qy_corpsecret": "body-secret"}
+
+    with caplog.at_level(logging.DEBUG, logger=CUSTOM_CHANNEL_MODULE):
+        ok, response = call_custom_channel_url(url, data)
+
+    assert ok is True
+    assert response == {"token": "resp-secret"}
+    http_post.assert_called_once_with(url, data, timeout=30)
+    assert "hello" in caplog.text
+    assert "url=https://example.com/send," in caplog.text
+    for secret in ("url-secret", "body-secret", "resp-secret"):
+        assert secret not in caplog.text
+
+
+def test_custom_channel_failure_logs_only_error_at_info(mocker, caplog):
+    mocker.patch(f"{CUSTOM_CHANNEL_MODULE}.http_post", return_value=(False, {"error": "timeout"}))
+
+    with caplog.at_level(logging.INFO, logger=CUSTOM_CHANNEL_MODULE):
+        call_custom_channel_url("https://example.com/send", {"content": "hello"})
+
+    assert "timeout" in caplog.text
+    assert "hello" not in caplog.text
+    assert [record.levelno for record in caplog.records if record.name == CUSTOM_CHANNEL_MODULE] == [logging.ERROR]

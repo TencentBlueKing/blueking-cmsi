@@ -14,16 +14,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 
-import logging
 
-from bkcmsi.common.local import local
 from bkcmsi.plugins.models import Address
 
 from .base import BuiltinBaseChannelHandler
 from .exceptions import BuiltinConfigError
 from .toolkit.smtp import SMTPClient
-
-logger = logging.getLogger("component")
 
 
 class BuiltinMailChannelHandler(BuiltinBaseChannelHandler):
@@ -56,11 +52,6 @@ class BuiltinMailChannelHandler(BuiltinBaseChannelHandler):
             smtp_usessl=smtp_usessl,
             smtp_usetls=smtp_usetls,
             smtp_timeout=smtp_timeout,
-        )
-        logger.debug(
-            "[request_id=%s] call MailHandler handle, data=%s",
-            local.request_id,
-            message_data,
         )
         smtp_client.send_mail(message_data)
         return {"message": "ok"}

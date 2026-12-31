@@ -23,7 +23,7 @@ import requests
 from django.conf import settings
 
 from bkcmsi.common.local import local
-from bkcmsi.utils.log_scrubber import sanitize_data, sanitize_headers
+from bkcmsi.utils.log_scrubber import sanitize_data, sanitize_headers, sanitize_url
 
 logger = logging.getLogger("component")
 
@@ -78,6 +78,7 @@ def _http_request(
 
     headers = _enrich_header(headers)
     request_id = headers.get("X-Request-Id")
+    sanitized_url = sanitize_url(url)
     sanitized_headers = sanitize_headers(headers)
     sanitized_data = sanitize_data(data)
 
@@ -85,7 +86,7 @@ def _http_request(
         "[request_id=%s] _http_request: method=%s, url=%s, headers=%s, data=%s, timeout=%s, verify=%s, cert=%s",
         request_id,
         method,
-        url,
+        sanitized_url,
         sanitized_headers,
         sanitized_data,
         timeout,
@@ -114,13 +115,15 @@ def _http_request(
         resp = request_session.request(method, url, **kwargs)
     except requests.exceptions.RequestException as e:
         logger.exception(
-            "[request_id=%s] http request error! %s %s, data: %s", request_id, method, url, sanitized_data
+            "[request_id=%s] http request error! %s %s, data: %s", request_id, method, sanitized_url, sanitized_data
         )
         return False, {"error": str(e)}
 
     latency = int((time.time() - st) * 1000)
     if latency > SLOW_REQUEST_LATENCY_MS:
-        logger.warning("[request_id=%s] http slow request! %s %s, latency: %dms", request_id, method, url, latency)
+        logger.warning(
+            "[request_id=%s] http slow request! %s %s, latency: %dms", request_id, method, sanitized_url, latency
+        )
 
     content = resp.content[:256] if resp.content else ""
     if not 200 <= resp.status_code <= 299:  # noqa: PLR2004
@@ -128,7 +131,7 @@ def _http_request(
             "[request_id=%s] http request fail! %s %s, data: %s, response.status_code: %s, response.body: %s",
             request_id,
             method,
-            url,
+            sanitized_url,
             sanitized_data,
             resp.status_code,
             content,
@@ -149,7 +152,7 @@ def _http_request(
             "[request_id=%s] http response body not json! %s %s, response.status_code: %s, response.body: %s",
             request_id,
             method,
-            url,
+            sanitized_url,
             resp.status_code,
             content,
         )
@@ -164,7 +167,7 @@ def _http_request(
         "[request_id=%s] http request success! %s %s, data: %s, response: %s",
         request_id,
         method,
-        url,
+        sanitized_url,
         sanitized_data,
         sanitize_data(resp_data),
     )

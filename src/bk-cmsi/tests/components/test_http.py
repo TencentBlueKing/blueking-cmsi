@@ -61,14 +61,22 @@ def test_non_json_body_fails_instead_of_raising():
     assert "not json" in data["error"]
 
 
-def test_request_exception_fails_with_error_message():
+def test_request_exception_fails_with_error_message(caplog):
     session = MagicMock()
     session.request.side_effect = requests.exceptions.ConnectTimeout("timed out")
 
-    ok, data = http_post("http://example.com/send", {"a": 1}, request_session=session)
+    with caplog.at_level(logging.ERROR, logger="component"):
+        ok, data = http_post(
+            "https://example.com/send?access_token=url-secret",
+            {"secret": "body-secret"},
+            request_session=session,
+        )
 
     assert ok is False
     assert data == {"error": "timed out"}
+    assert "POST https://example.com/send" in caplog.text
+    assert "url-secret" not in caplog.text
+    assert "body-secret" not in caplog.text
 
 
 def test_get_sends_data_as_query_params():
@@ -157,5 +165,29 @@ def test_error_log_masks_sensitive_data(caplog):
         )
 
     assert ok is False
+    assert "GET https://example.com/token" in caplog.text
     assert "body-secret" not in caplog.text
     assert "wx1" in caplog.text
+    assert "boom" in caplog.text
+
+
+@pytest.mark.parametrize(("status_code", "content"), [(200, b'{"result": "ok"}'), (502, b"boom"), (200, b"<html>")])
+def test_logs_omit_url_query_without_altering_request(caplog, mocker, status_code, content):
+    mocker.patch("bkcmsi.components.http.SLOW_REQUEST_LATENCY_MS", -1)
+    session = _session(status_code=status_code, content=content)
+    url = "https://user:pass@example.com/send?access_token=url-secret&x=1#frag"
+
+    with caplog.at_level(logging.DEBUG, logger="component"):
+        http_post(url, {"a": 1}, request_session=session)
+
+    assert session.request.call_args.args == ("POST", url)
+    assert "http slow request! POST https://example.com/send" in caplog.text
+    for part in ("user:pass", "access_token", "url-secret", "x=1", "#frag"):
+        assert part not in caplog.text
+
+
+def test_invalid_url_returns_failure_instead_of_raising():
+    ok, data = http_get("https://[invalid/path?token=private-value", {})
+
+    assert ok is False
+    assert "error" in data

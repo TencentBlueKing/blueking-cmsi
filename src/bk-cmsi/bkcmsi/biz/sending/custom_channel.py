@@ -25,6 +25,7 @@ from bkcmsi.common.local import local
 from bkcmsi.components.bk_user import BkUserProfile, get_user_detail_infos
 from bkcmsi.components.http import http_post
 from bkcmsi.utils.log import get_logger_func
+from bkcmsi.utils.log_scrubber import sanitize_data, sanitize_url
 
 logger = logging.getLogger(__name__)
 
@@ -81,18 +82,18 @@ def build_custom_channel_payload(command: SendCommand) -> tuple[dict, list[str]]
 
 def call_custom_channel_url(url: str, data: dict, timeout: int = 30) -> tuple[bool, dict]:
     logger.debug(
-        "[request_id=%s] call call_custom_channel_url, url=%s, data=%s, timeout=%d",
+        "[request_id=%s] call_custom_channel_url, url=%s, data=%s, timeout=%d",
         local.request_id,
-        url,
-        data,
+        sanitize_url(url),
+        sanitize_data(data),
         timeout,
     )
     ok, response = http_post(url, data, timeout=timeout)
     get_logger_func(ok, logger)(
-        "[request_id=%s] call call_custom_channel_url, ok=%s, resp_json=%s",
+        "[request_id=%s] call_custom_channel_url, ok=%s, resp_json=%s",
         local.request_id,
         ok,
-        response,
+        sanitize_data(response),
     )
     return ok, response
 
